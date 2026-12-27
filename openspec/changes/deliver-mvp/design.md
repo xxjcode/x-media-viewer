@@ -1,0 +1,90 @@
+# Design
+
+## Context
+
+全新仓库，仅有 RN 0.89.1 模板。Android SDK 37 / 模拟器 API 33（320×640@160dpi）可用；需在一个迭代内交付可验证的 MVP。完整架构与决策见 `docs/02-architecture.md`，UI 规范见 `docs/03-ui-design.md`，本文件只记录本次变更落地所需的架构要点与取舍。
+
+## Goals / Non-Goals
+
+**Goals:**
+- 本地与 SMB 两种来源、视频与漫画两类媒体、统一的浏览/播放/阅读/进度闭环。
+- 大文件流式访问（Range + SMB 随机读 + ZIP 按需解压），不整包进内存/不过桥。
+- 原生与领域逻辑可单测，端到端在模拟器实测。
+- 扩展点清晰：新协议（WebDAV/SFTP）、新归档格式可作为后续新的 change 接入。
+
+**Non-Goals:**
+- 加密 ZIP、cbr/rar/7z、WebDAV/SFTP、字幕/音轨/倍速/投屏、iOS 实机、凭据硬件加密（首版用私有沙箱存储并预留接口）。
+
+## Decisions
+
+1. **位置 URI 作为持久化标识**
+   - `local:///abs/path`（路径做 URI 编码）与 `smb://<connectionId>/<share>/<相对路径>`。
+   - 凭据不进入 URI/最近记录；打开时按 `connectionId` 从连接仓库解析。
+   - 备选：保存完整 ProviderRef 到最近记录——被否决，会有凭据冗余与编辑连接后不同步问题。
+
+2. **原生桥使用带判别字段的 ProviderRef**
+   - JS 每次把解析后的原生请求（含 SMB 配置）传给 `MediaGateway`；原生按配置哈希缓存 smbj 连接。
+   - 原生不持久化凭据，不感知业务。
+   - 错误用固定字符串 `code` 拒绝，JS 统一映射中文提示。
+   - 备选：TurboModule codegen——收益（类型生成/性能）对当前调用频率无实质影响，先沿用新架构互操作层（基线构建已通过）；若运行时互操作层不可用则切换 codegen 规格。
+
+3. **回环 HTTP 流服务统一承载字节**
+   - `createStreams(requests[])` 注册资源（本地文件 / SMB 文件 / ZIP 条目切片），返回 `http://127.0.0.1:<随机端口>/s/<uuid>/<name>`。
+   - 支持 GET/HEAD、`Range`→206、非法范围→416、`Accept-Ranges: bytes`、`Connection: close`；64KB–256KB 分块写出。
+   - 本地用 `RandomAccessFile`，SMB 用 smbj `File.read(buf, offset, len)`，ZIP 用流式 `Inflater(true)`（stored 直接读，deflate 解压；范围读取按解压流跳过）。
+   - 离开页面 `releaseStreams(ids)`；注册表最多 1024 条。
+   - 备选：ExoPlayer 自定义 SMB DataSource（需改 react-native-video 原生代码，漫画侧仍要另做）；JS 读字节再 base64——被否决（性能/内存不可接受）。
+
+4. **SMB 客户端 smbj 0.14.0**
+   - 纯 Java，SMB2/3，明确的按偏移读 API；配 BouncyCastle 满足 NTLM 加密算法。
+   - 连接池键为 host/port/user/password/share/匿名标志的哈希；失败时移除缓存；IO 在线程池执行，不阻塞 RN 模块线程。
+   - 备选：jcifs-ng（依赖更重、API 较旧）；系统挂载（需 root/VpnService，不可行）。
+
+5. **ZIP 解析在 JS、内容解压读在原生**
+   - JS：读尾部 EOCD（含注释）、Zip64 EOCD/Locator、中央目录、本地文件头偏移（`readRange` / `readRanges` 批量），产出页面切片 `{dataOffset, compressedSize, uncompressedSize, method}`。
+   - 过滤目录、`__MACOSX/`、隐藏项、非图片扩展名；自然排序；加密或非 0/8 压缩方法直接报错。
+   - 文件名 UTF-8 解码（fflate `strFromU8`）；非 UTF-8 旧 GBK 包暂不支持（迭代项）。
+   - 原生只做切片解压与 Range 输出。
+
+6. **SMB 连接模型含可选根路径**
+   - `SmbConnection = {id, name, host, port=445, share, rootPath='', username='', password='', anonymous, createdAt, updatedAt}`。
+   - `rootPath` 规范化为共享内相对路径（去掉首尾 `/`、拒绝 `..`）；浏览器的根边界即 `rootPath`，不能向上越界；测试连接会校验该目录存在。
+   - 最近记录仍保存共享内完整相对路径；`rootPath` 后续被修改时旧记录打开可能失败并给出错误提示（可删除），符合简单可预期原则。
+
+7. **本地访问权限**
+   - 使用 `MANAGE_EXTERNAL_STORAGE`（API 30+；低版本回退读权限检查），应用内提供状态与跳转系统授权页；`/storage/emulated/0` 下非应用私有目录在无权限时由原生返回 `PERMISSION_DENIED`；应用外部私有目录始终可读。
+
+8. **状态与持久化**
+   - Zustand：`connectionsStore`、`recentsStore`、`settingsStore`；AsyncStorage 版本键 `xmv/v1/*`；JSON 解析失败回退默认值。
+   - 最近记录按 URI 去重、`updatedAt` 倒序、上限 50；视频进度秒、漫画进度页索引；写入节流（播放中每 5s + 暂停/退出/结束）。
+   - 设置：`comicMode`、`comicFit`；阅读器与设置页共用同一 store。
+
+9. **界面实现**
+   - React Navigation 7：根部 native-stack（`Main` 页签 + `Browser/SmbForm/Player/ComicReader`），页签为 bottom-tabs。
+   - 自研设计系统与 SVG 图标；进度条自绘 `PanResponder`（避免额外原生依赖与 RN 0.89 兼容风险）。
+   - Browser 内部维护当前目录栈，顶部/系统返回优先回上级；`Player` 进入锁横屏，退出恢复竖屏；`ComicReader` 竖向、支持沉浸式。
+
+10. **测试夹具与验证环境**
+    - 视频：公开 10s 小样本 mp4/webm + 一份 mkv/mov（从公开样本下载）。
+    - 漫画：脚本生成 PNG 页面 + `zip`/Python 打包普通 cbz、Zip64 cbz、中文名、目录/垃圾项、空包、坏包。
+    - SMB：`impacket` SMB2 服务端（匿名与账号各验证），跑在宿主 4450 端口，模拟器经 `10.0.2.2` 访问。
+    - 单测：Jest 覆盖领域/状态；Gradle JVM 单测覆盖 Range 解析、回环服务对本地文件与 ZIP 切片的 200/206/416/HEAD。
+
+## Risks / Trade-offs
+
+- [RN 0.89 新架构互操作层对旧式 NativeModule 支持变化] → 基线构建已通过；模块冒烟第一时间在模拟器验证，失败则切换 TurboModule codegen 规格，不影响业务层。
+- [smbj 在 Android 上 NTLM/MD4 缺类] → 加入 BouncyCastle；用真实 SMB2 服务实测匿名与账号两种认证。
+- [Android 明文 HTTP 策略拦截 127.0.0.1] → `networkSecurityConfig` 仅放行 `127.0.0.1`/`localhost`；播放器/图片加载实测确认。
+- [模拟器小屏（320×640）布局溢出] → 按 320dp 设计、逐屏截图检查。
+- [模拟器软件解码性能有限] → 选低分辨率/低码率样本确保可播放；验证指标为播放进度推进与 seek 响应，不做帧率考核。
+- [GBK 编码旧 zip 乱码] → 文档声明限制与后续原生转码路径。
+- [凭据明文存 AsyncStorage] → 仅应用私有目录、不出现在日志/URL；预留 CredentialVault 加密接口。
+- [ZIP 中央目录/本地头读取在 SMB 上多次往返] → `readRanges` 单句柄批量读；页面流延迟创建前先解析全部页面切片（数百页内可接受），后续可并行化。
+
+## Migration Plan
+
+新项目无迁移。上线/回滚：纯新增代码与文档；依赖变更通过 `git checkout package.json package-lock.json && npm ci` 回滚；原生改动集中在 `gateway/` 包、清单与 gradle 依赖。
+
+## Open Questions
+
+无阻塞问题。后续迭代可在新 change 中讨论：WebDAV/SFTP 协议、cbr/7z、Keystore 凭据加密、阅读器双页/智能切边。
