@@ -54,6 +54,7 @@ flowchart TB
 | ADR-11 | 清晰凭据存储暂用应用沙箱 AsyncStorage | 先保证闭环；架构预留 `CredentialVault` 接口，迭代接入 Android Keystore 加密（见 §9） |
 | ADR-12 | 主题三种模式：深色 / 浅色 / 跟随系统（默认跟随系统），持久化；播放器/阅读器始终黑色沉浸 | 用户明确要求；所有界面颜色走语义 token（`ThemeTokens` 两套值），`useAppTheme()` 解析 `themeMode + useColorScheme()`；导航主题、状态栏图标颜色随主题联动。备选"仅深色"被否决（不满足用户对浅色/跟随系统的要求） |
 | ADR-13 | 视频解码方式偏好：`自动 / 优先硬解 / 优先软解`，默认 `自动` | `react-native-video@6.20.0` 默认硬解优先 + 自动回退（`setEnableDecoderFallback(true)`），但不暴露选择器；为满足设置项，用 `patch-package` 给其 Android ExoPlayer 视图加 `decoderMode` 属性：按模式构造 `MediaCodecSelector` 对 `MediaCodecUtil.getDecoderInfos` 结果排序（hardwareAccelerated / 名称启发式），列表仍保留另一类解码器作为回退。不内置 FFmpeg 等第三方软解库；"软解"=设备自带软件解码器，设备不支持时自动回退硬解或正常报播放失败。备选：自研播放器原生模块（成本过高）、只读展示（不满足设置选项要求） |
+| ADR-14 | 外挂字幕：域层发现同目录字幕 + 回环流服务可选转码为 UTF-8 + `react-native-video` `source.textTracks`（SUBRIP/VTT/TTML/SSA mime） | 打开视频时由 `subtitleService` 列举视频所在目录，匹配 `<basename>.<ext>` 与 `<basename>.<lang>.<ext>`（大小写不敏感），扩展名 `srt/vtt/ass/ssa/ttml` → mime（`application/x-subrip` / `text/vtt` / `text/x-ssa` / `application/ttml+xml`）；字幕文件同样经 `createStreams` 生成回环地址（请求带 `textConversion:'auto-utf8'`），原生探测 BOM/严格 UTF-8/GB18030 后转成 UTF-8 字节供 ExoPlayer 解析，避免中文 GBK/UTF-16 乱码。播放器用 `selectedTextTrack` 控制 自动/关闭/指定轨道；选择仅本次会话。Media3 1.8 已含 SRT/VTT/TTML/SSA 解析器。备选：JS 端解码转码（Hermes 无 GBK 解码能力，否决）；仅支持 UTF-8（中文常见 GBK 不可用，体验差） |
 
 ### 2.1 主题与解码偏好落地
 
@@ -82,7 +83,8 @@ interface DirEntry { name: string; path: string; isDirectory: boolean; size: num
 interface SmbConfig { host: string; port: number; username: string; password: string; anonymous: boolean; share: string; rootPath?: string }
 // rootPath：可选的共享内子目录（规范化后不带首尾 '/'，默认 '' = 共享根）；仅用于连接测试与浏览起点，原生所有操作的 path 始终是共享内完整相对路径
 interface ArchiveSlice { dataOffset: number; compressedSize: number; uncompressedSize: number; method: number }
-interface StreamRequest { source: ProviderRef; mime: string; name: string; archive?: ArchiveSlice }
+interface StreamRequest { source: ProviderRef; mime: string; name: string; archive?: ArchiveSlice; textConversion?: 'auto-utf8' }
+// textConversion='auto-utf8'：仅用于文本字幕文件；原生整文件读取（上限 4MiB），探测 BOM/UTF-8/GB18030 后转 UTF-8 再提供流（size 为转码后字节数）
 interface StreamInfo { id: string; url: string; size: number }
 ```
 
@@ -95,7 +97,7 @@ interface StreamInfo { id: string; url: string; size: number }
 | `readRange(ref, offset, length): Promise<string>` | 读指定区间，返回 base64（仅用于 ZIP 目录/本地头，单次上限 8MiB） | `NOT_FOUND` `SMB_*` `IO_ERROR` |
 | `readRanges(ref, offset, length, count): Promise<string[]>` | 同一文件句柄批量读等长小块（批量解析本地文件头） | 同上 |
 | `testConnection(cfg: SmbConfig): Promise<{ok:true}>` | 建连 + 认证 + 共享存在 + 校验 `rootPath`（留空则共享根）为可列目录 | `SMB_UNREACHABLE` `SMB_AUTH_FAILED` `SMB_SHARE_NOT_FOUND` `SMB_ROOT_NOT_FOUND` |
-| `createStreams(reqs: StreamRequest[]): Promise<StreamInfo[]>` | 注册流资源，返回回环 URL | `NOT_FOUND` `UNSUPPORTED_ARCHIVE` `STREAM_FAILED` |
+| `createStreams(reqs: StreamRequest[]): Promise<StreamInfo[]>` | 注册流资源，返回回环 URL；支持普通文件、ZIP 切片与 `textConversion:'auto-utf8'` 字幕转码 | `NOT_FOUND` `UNSUPPORTED_ARCHIVE` `STREAM_FAILED` |
 | `releaseStreams(ids: string[])` | 注销资源 | — |
 | `getLocalRoots(): Promise<{path,label,kind}[]>` | 返回"内部存储/应用目录"等根路径 | — |
 | `getStorageAccess(): Promise<'granted'|'denied'>` | 是否具备所有文件访问权限 | — |
@@ -120,6 +122,7 @@ interface StreamInfo { id: string; url: string; size: number }
   1. 本地文件：`RandomAccessFile.seek(start)` 分块（64KB）输出。
   2. SMB 文件：复用连接池（键 = 连接参数哈希），每次请求打开/关闭文件句柄，`File.read(buf, offset, len)` 分块读（256KB，带超时），单句柄读串行化。
   3. 归档条目：按 `ArchiveSlice` 从源读取压缩数据（stored 直接拷贝；deflate 用 `Inflater(true)`），输出解压后字节；Range 通过在解压流上跳过 `start` 字节实现（图片场景通常无 Range）。
+  4. 字幕转码资源（`textConversion:'auto-utf8'`）：注册时或首次请求时读取整个字幕文件（上限 4MiB），按 BOM → 严格 UTF-8 解码 → GB18030 顺序探测编码并转为 UTF-8 字节缓存（内存），后续按普通字节流提供（含 Range/HEAD）。探测失败回退 UTF-8 原字节，交给 ExoPlayer 解析；解析失败不影响视频。
 - 资源生命周期：`createStreams` 注册（仅元数据，不持有句柄），`releaseStreams` 注销；注册表容量上限 1024，超限拒绝并提示。视频退出/漫画退出必须释放。
 - 内存：永远流式分块输出，不整文件/整页进 Java 堆（deflate 使用流式 Inflater，最多 64KB 块）。
 
@@ -168,6 +171,7 @@ AsyncStorage 键（前缀 `xmv/v1/`）：
 
 - 视频扩展名：`mp4 m4v mov mkv webm ts m2ts flv 3gp avi ogv`（`mediaType.ts` 判定，播放交给 ExoPlayer；不支持的编码由播放器报错并映射为 `PLAYBACK_FAILED`）。
 - 漫画归档：`zip cbz`（打开时按 ZIP 解析；不依赖扩展名区分内容，只要含图片条目即按漫画打开；`.zip` 中无图片时按普通压缩包标记为"不支持预览"）。
+- 外挂字幕：`srt`（`application/x-subrip`）、`vtt`（`text/vtt`）、`ass`/`ssa`（`text/x-ssa`，Media3 `SsaParser`）、`ttml`（`application/ttml+xml`）；同目录匹配规则：`<视频去扩展名>.<字幕扩展名>` 或 `<视频去扩展名>.<语言标签>.<字幕扩展名>`（语言标签如 `zh`/`chs`/`cht`/`en`/`ja` 等由域层解析展示，未知标签也作为轨道名展示）。
 - 其他文件：显示为普通文件，点击提示"暂不支持打开此类型"（或忽略）。
 
 ## 8. 性能与并发
@@ -194,6 +198,7 @@ AsyncStorage 键（前缀 `xmv/v1/`）：
 | 归档格式 | `ZipDirectoryParser` 接口 | `RarArchive`/`SevenZip` 解析器 + 原生解压器；图片序列文件夹 |
 | 播放能力 | ExoPlayer 默认能力 | 字幕/音轨/倍速/画中画 |
 | 漫画能力 | 左右翻页/上下滚动/两种适配 | 双页、智能切边、书架、封面缓存 |
+| 字幕能力 | 同目录外挂文本字幕（srt/vtt/ass/ssa/ttml）+ 编码转 UTF-8 + 选择面板 | 内嵌字幕轨选择、在线字幕下载/匹配、图形字幕（PGS/VobSub）、字幕样式设置 |
 | 凭据 | AsyncStorage | Keystore/Keychain 加密 |
 | 平台 | Android 实测 | iOS 原生适配与验证 |
 
@@ -201,10 +206,10 @@ AsyncStorage 键（前缀 `xmv/v1/`）：
 
 | 层 | 工具 | 重点 |
 | --- | --- | --- |
-| 领域纯函数 | Jest | `location` URI 编解码与路径运算、媒体类型、自然排序、ZIP 解析（普通/Zip64/加密/超长注释/数据描述符/坏包）、错误映射 |
+| 领域纯函数 | Jest | `location` URI 编解码与路径运算、媒体类型、自然排序、ZIP 解析（普通/Zip64/加密/超长注释/数据描述符/坏包）、字幕同目录匹配与语言后缀解析、错误映射 |
 | 状态仓库 | Jest | 连接 CRUD、最近记录去重/上限/进度更新、JSON 损坏回落（mock AsyncStorage） |
-| 原生纯逻辑 | Gradle JVM 单测（`./gradlew testDebugUnitTest`） | Range 头解析、Loopback HTTP 服务对本地文件与 ZIP 条目的 200/206/416/HEAD 行为、流注册表 |
+| 原生纯逻辑 | Gradle JVM 单测（`./gradlew testDebugUnitTest`） | Range 头解析、Loopback HTTP 服务对本地文件与 ZIP 条目的 200/206/416/HEAD 行为、字幕文本转码（UTF-8/UTF-16/GB18030 → UTF-8）、流注册表 |
 | 构建 | Gradle | `assembleDebug`、`compileDebugKotlin`、`tsc --noEmit`、`eslint` |
-| 端到端 | 模拟器 + adb + impacket SMB2 | 本地/SMB × 视频/漫画、异常态、重启持久化、主题三模式与浅色界面截图、解码三模式播放与 logcat 校验、截图目检 |
+| 端到端 | 模拟器 + adb + impacket SMB2 | 本地/SMB × 视频/漫画、外挂字幕（自动加载/GBK/UTF-16/切换/关闭/无字幕）、异常态、重启持久化、主题三模式与浅色界面截图、解码三模式播放与 logcat 校验、截图目检 |
 
 不使用对整个 App 的脆性快照测试；E2E 以"业务可观察结果"（播放进度变化、页码变化、文件列表内容、页面截图）为准。

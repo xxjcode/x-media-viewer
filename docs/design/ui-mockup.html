@@ -629,7 +629,7 @@
 
     <!-- 20 浅色主题·首页 -->
     <figure class="device">
-      <figcaption><span class="num">20</span> 浅色主题 · 首页（浅色 token）</figcaption>
+      <figcaption><span class="num">21</span> 浅色主题 · 首页（浅色 token）</figcaption>
       <div class="phone light">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -677,7 +677,7 @@
 
     <!-- 21 浅色主题·设置 -->
     <figure class="device">
-      <figcaption><span class="num">21</span> 浅色主题 · 设置（主题选“浅色”）</figcaption>
+      <figcaption><span class="num">22</span> 浅色主题 · 设置（主题选“浅色”）</figcaption>
       <div class="phone light">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -966,7 +966,7 @@
 <!-- ===================== 播放器 ===================== -->
 <section id="player">
   <h2>视频播放器</h2>
-  <p class="sec-desc">进入默认横屏；控制层 3 秒无操作自动隐藏；显示续播提示；出错时覆盖错误面板。</p>
+  <p class="sec-desc">进入默认横屏；控制层 3 秒无操作自动隐藏；显示续播提示；右上角“字幕”按钮打开外挂字幕选择面板（自动 / 关闭 / 轨道列表）；出错时覆盖错误面板。</p>
   <div class="devices">
 
     <!-- 11 播放器横屏 -->
@@ -991,7 +991,8 @@
           </svg>
           <div class="shade-top">
             <span class="pbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
-            <div class="titles"><b>Big_Buck_Bunny_360_10s_1MB.mp4</b><small>本机存储 · 直接播放</small></div>
+            <div class="titles"><b>Big_Buck_Bunny_360_10s_1MB.mp4</b><small>本机存储 · 直接播放 · 字幕：中文</small></div>
+            <span class="pbtn" style="width:auto;padding:0 12px;font-size:12px;font-weight:700;letter-spacing:.5px;">字幕</span>
             <span class="pbtn"><svg class="icon s20"><use href="#i-rotate"/></svg></span>
           </div>
           <div class="center-ctrls">
@@ -1007,7 +1008,7 @@
           </div>
         </div>
       </div>
-      <p class="note">横屏 640×320。点击画面显示/隐藏控制层；拖动进度条时暂停时间回写、松手 seek；左/中/右按钮为快退 10s / 播放暂停 / 快进 10s；右上角切换竖屏，退出恢复竖屏。右上/返回等触控区 ≥ 40dp（竖屏再放大至 44dp 以上），当前稿为视觉示意。</p>
+      <p class="note">横屏 640×320。点击画面显示/隐藏控制层；拖动进度条时暂停时间回写、松手 seek；左/中/右按钮为快退 10s / 播放暂停 / 快进 10s；“字幕”按钮打开面板；右上角切换竖屏，退出恢复竖屏。返回/字幕/旋转/播放等触控区 ≥ 40dp（竖屏再放大至 44dp 以上），当前稿为视觉示意。</p>
     </figure>
 
     <!-- 12 播放器竖屏 -->
@@ -1018,7 +1019,8 @@
         <div class="screen">
           <div class="appbar" style="padding-top:2px;">
             <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
-            <div class="titles"><h2 style="font-size:14px;">Sintel 预告片</h2><p>家里的 NAS / movies · 流式播放</p></div>
+            <div class="titles"><h2 style="font-size:14px;">Sintel 预告片</h2><p>家里的 NAS / movies · 字幕：自动</p></div>
+            <span class="iconbtn solid" style="width:auto;padding:0 9px;border-radius:99px;font-size:11.5px;font-weight:700;">字幕</span>
             <span class="iconbtn solid"><svg class="icon s20"><use href="#i-rotate"/></svg></span>
           </div>
           <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding-bottom:40px;">
@@ -1049,7 +1051,7 @@
                 <span class="sbtn main"><svg class="icon s28"><use href="#i-play"/></svg></span>
                 <span class="sbtn"><svg class="icon s20"><use href="#i-fwd10"/></svg></span>
               </div>
-              <p style="text-align:center;font-size:10.5px;color:var(--text-muted);margin-top:10px;">点击画面显示/隐藏控制层 · 右上角旋转为横屏</p>
+              <p style="text-align:center;font-size:10.5px;color:var(--text-muted);margin-top:10px;">点击画面显示/隐藏控制层 · “字幕”选择外挂字幕 · 右上角旋转为横屏</p>
             </div>
           </div>
         </div>
@@ -1084,6 +1086,43 @@
       <p class="note">错误覆盖层不离开播放器页面；点击“重试”重新创建流并尝试播放；错误文案由错误码统一映射（如 PLAYBACK_FAILED / STREAM_FAILED / NOT_FOUND）。</p>
     </figure>
 
+    <!-- 14 播放器·字幕选择面板 -->
+    <figure class="device wide">
+      <figcaption><span class="num">14</span> 视频播放器 · 字幕选择面板</figcaption>
+      <div class="phone landscape">
+        <div class="player" style="background:#05070b;">
+          <svg class="art" viewBox="0 0 640 320" preserveAspectRatio="xMidYMid slice" style="opacity:.6;">
+            <defs>
+              <linearGradient id="vsky14" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2340"/><stop offset=".55" stop-color="#3b2a63"/><stop offset="1" stop-color="#b35a3c"/></linearGradient>
+            </defs>
+            <rect width="640" height="320" fill="url(#vsky14)"/>
+            <circle cx="200" cy="100" r="40" fill="#ffcf7a" opacity=".9"/>
+            <path d="M0 232 L110 168 L212 226 L322 152 L452 238 L548 186 L640 226 V320 H0Z" fill="#0d1a2f"/>
+            <path d="M0 290 L160 248 L318 284 L470 252 L640 286 V320 H0Z" fill="#040b13"/>
+          </svg>
+          <div class="shade-top" style="right:250px;justify-content:flex-start;">
+            <span class="pbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><b>星海旅人 第 1 话.mp4</b><small>家里的 NAS / Movies · 字幕：自动</small></div>
+            <span class="pbtn" style="width:auto;padding:0 12px;font-size:12px;font-weight:700;background:rgba(79,141,255,.4);">字幕</span>
+          </div>
+          <div style="position:absolute;top:0;right:0;bottom:0;width:250px;background:rgba(8,11,18,.95);border-left:1px solid rgba(255,255,255,.12);padding:16px 14px 12px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <b style="font-size:14px;color:#fff;">字幕</b>
+              <span style="font-size:10px;color:rgba(255,255,255,.55);">2 条外挂字幕</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:10px;background:rgba(79,141,255,.2);border:1px solid rgba(79,141,255,.5);color:#fff;font-size:12px;font-weight:650;"><span>自动</span><span style="font-size:10px;color:#bcd4ff;">当前 · 第一条</span></div>
+              <div style="padding:9px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.82);font-size:12px;">关闭</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.08);color:#fff;font-size:12px;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">星海旅人.zh.srt</span><span class="badge muted" style="flex:none;">中文 · SRT</span></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.08);color:#fff;font-size:12px;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">星海旅人.en.vtt</span><span class="badge muted" style="flex:none;">英文 · VTT</span></div>
+            </div>
+            <p style="font-size:10px;color:rgba(255,255,255,.5);line-height:1.55;margin-top:auto;">自动：使用同名或带语言后缀的同目录字幕；支持 srt / vtt / ass / ssa / ttml，自动识别 UTF-8 / UTF-16 / GBK。选择仅本次播放有效。</p>
+          </div>
+        </div>
+      </div>
+      <p class="note">进入播放器时自动发现同目录字幕（与视频同名如 星海旅人.mp4 → 星海旅人.srt，或带语言后缀如 星海旅人.zh.srt）；默认“自动”选中第一条；可随时切换或“关闭”，立即生效。无字幕时面板显示“未找到字幕”，损坏字幕被忽略，视频照常播放。ASS/SSA 由 Media3 SsaParser 渲染文本与基础样式；PGS/VobSub 图形字幕不在本期范围。</p>
+    </figure>
+
   </div>
 </section>
 
@@ -1095,7 +1134,7 @@
 
     <!-- 14 左右分页 -->
     <figure class="device">
-      <figcaption><span class="num">14</span> 漫画阅读器 · 左右分页（工具栏显示）</figcaption>
+      <figcaption><span class="num">15</span> 漫画阅读器 · 左右分页（工具栏显示）</figcaption>
       <div class="phone dark">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -1157,7 +1196,7 @@
 
     <!-- 15 上下滚动 -->
     <figure class="device">
-      <figcaption><span class="num">15</span> 漫画阅读器 · 上下滚动（工具栏显示）</figcaption>
+      <figcaption><span class="num">16</span> 漫画阅读器 · 上下滚动（工具栏显示）</figcaption>
       <div class="phone dark">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -1223,7 +1262,7 @@
 
     <!-- 16 漫画错误 -->
     <figure class="device">
-      <figcaption><span class="num">16</span> 漫画阅读器 · 损坏归档错误</figcaption>
+      <figcaption><span class="num">17</span> 漫画阅读器 · 损坏归档错误</figcaption>
       <div class="phone dark">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -1256,7 +1295,7 @@
 
     <!-- 17 加载 -->
     <figure class="device">
-      <figcaption><span class="num">17</span> 文件浏览 · 加载中</figcaption>
+      <figcaption><span class="num">18</span> 文件浏览 · 加载中</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -1282,7 +1321,7 @@
 
     <!-- 18 空目录 -->
     <figure class="device">
-      <figcaption><span class="num">18</span> 文件浏览 · 空目录</figcaption>
+      <figcaption><span class="num">19</span> 文件浏览 · 空目录</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -1305,7 +1344,7 @@
 
     <!-- 19 SMB 错误 -->
     <figure class="device">
-      <figcaption><span class="num">19</span> SMB 浏览 · 连接失败</figcaption>
+      <figcaption><span class="num">20</span> SMB 浏览 · 连接失败</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">

@@ -65,7 +65,7 @@
    - 主题：`darkTokens` / `lightTokens` 两套语义 token + `useAppTheme()`（`themeMode` 为 `system` 时结合 `useColorScheme()`）；`NavigationContainer` 主题、`StatusBar` 图标颜色、所有组件随主题切换；`Player` / `ComicReader` 固定黑色沉浸。浅色 token 见 `docs/03-ui-design.md` §3.1。
    - Browser 内部维护当前目录栈，顶部/系统返回优先回上级；`Player` 进入锁横屏，退出恢复竖屏；`ComicReader` 竖向、支持沉浸式。
 
-11. **视频解码方式（用户在评审中新增的要求）**
+10. **视频解码方式（用户评审新增要求）**
    - 设置项 `解码方式`：`自动`（默认）/ `优先硬解` / `优先软解`，默认 `自动`；持久化在 `settings.decoderMode`，`Player` 作为 `decoderMode` prop 传给 `Video`，作用于之后打开或重试重建的会话。
    - `react-native-video@6.20.0` 不暴露解码器选择；用 `patch-package`（`devDependency` + `postinstall`）维护 `patches/react-native-video+6.20.0.patch`：
      - `src/specs/VideoNativeComponent.ts` / `src/types/video.ts` 增加 `decoderMode?: 'auto'|'hardware'|'software'`。
@@ -74,6 +74,13 @@
      - 打一条 `XMVDecoder` logcat 日志（模式与候选 codec 名称顺序）用于 E2E 验证。
    - 限制：不内置 FFmpeg 等第三方软解库，"软解"依赖设备自带软件解码器；设备缺少对应解码器时回退/正常报播放失败。
    - 备选：自研 ExoPlayer 原生模块（成本过高，否决）；只读展示解码信息（不满足"设置中可选项"的要求，否决）。
+
+11. **外挂字幕（用户评审新增要求）**
+   - 发现：`subtitleService.discover(videoRef)` 列举视频所在目录（本地/SMB 走同一 `list`），按 `<stem>.<ext>` / `<stem>.<lang>.<ext>` 匹配 `srt/vtt/ass/ssa/ttml`（大小写不敏感）；语言标签映射（`zh`/`chs`/`cht`/`en`/`ja`/`ko` 等，未知标签直接展示）；按文件名自然序排序；其他文件忽略。
+   - 建流：对每个字幕文件调用 `createStreams([{source, mime, name, textConversion:'auto-utf8'}])`；原生按 BOM → 严格 UTF-8 解码 → GB18030 顺序探测并转 UTF-8 字节（上限 4MiB，内存缓存），返回回环 URL。MIME 映射：srt=`application/x-subrip`、vtt=`text/vtt`、ttml=`application/ttml+xml`、ass/ssa=`text/x-ssa`。
+   - 播放：`Video.source.textTracks = [{title, language, type, uri}]`（ASS/SSA 的 `text/x-ssa` 以字符串透传，Media3 1.8 含 `SsaParser`）；`selectedTextTrack` 控制显示：自动=有字幕时选中第一条（`{type:'index', value:0}` 或按标题匹配，实现时用 `onTextTracks` 事件校验顺序），关闭=`{type:'disabled'}`，指定轨道=按轨道索引/标题；默认自动。选择仅为播放器组件会话状态，不落盘；重进恢复自动。
+   - 释放：退出播放器时与视频流一起 `releaseStreams` 全部字幕流；重进重新发现/建流。
+   - 限制：仅同目录外挂文本字幕；PGS/VobSub 图形字幕与内嵌字幕轨不进入菜单（内嵌轨保留 ExoPlayer 默认行为）。
 
 12. **测试夹具与验证环境**
     - 视频：公开 10s 小样本 mp4/webm + 一份 mkv/mov（从公开样本下载）。
@@ -94,6 +101,9 @@
 - [patch-package 补丁与依赖升级/新架构 codegen 冲突] → 锁定 `react-native-video@6.20.0`；`postinstall` 应用补丁并在 `tsc`/Gradle 构建中验证；升级前重验补丁上下文与三模式实测。
 - [浅色主题对比度不足或遗漏硬编码颜色] → 全部界面颜色只走主题 token（禁止直接写死 hex）；深/浅两套均截图核对。
 - [设备缺少某类解码器导致"优先软解/硬解"不可用] → 模式均为"优先"并保留另一类回退；设置页文案明确不含第三方软解库；三模式均用模拟器实测与 logcat 佐证。
+- [字幕轨道索引与 onTextTracks 顺序不一致] → 以 `title`（展示标签）匹配为主、索引为辅；在模拟器用双字幕（zh/en）实测切换与关闭。
+- [字幕编码探测误判] → BOM 优先；严格 UTF-8 解码失败才落 GB18030；JVM 单测覆盖 UTF-8/UTF-8 BOM/UTF-16LE/UTF-16BE/GBK 样本。
+- [ASS/SSA 样式兼容差异] → 仅保证文本内容与时间轴显示（Media3 SsaParser 基础样式）；样式渲染偏差不作为阻塞项，必要时在文档说明。
 
 ## Migration Plan
 
