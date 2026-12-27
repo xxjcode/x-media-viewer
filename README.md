@@ -7,6 +7,7 @@
 - UI 规范与视觉稿：[`docs/03-ui-design.md`](docs/03-ui-design.md)、[`docs/design/ui-mockup.html`](docs/design/ui-mockup.html)
 - 验证报告：[`docs/04-test-report.md`](docs/04-test-report.md)；截图：[`docs/screenshots/`](docs/screenshots/)
 - 流程与环境变更：[`docs/00-process.md`](docs/00-process.md)、[`docs/05-env-changes.md`](docs/05-env-changes.md)
+- 需求池（未排期/未实现）：[`docs/06-requirement-pool.md`](docs/06-requirement-pool.md)
 
 ## 功能范围（MVP）
 
