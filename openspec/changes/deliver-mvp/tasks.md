@@ -5,6 +5,7 @@
 - [ ] 1.1 配置 Android 清单（权限、网络安全配置仅放行 127.0.0.1 明文）、`app/build.gradle` 引入 smbj 与 BouncyCastle，验证 `:app:assembleDebug` 通过
 - [ ] 1.2 建立 `src/` 分层目录、theme tokens、通用组件（Button/IconButton/Input/Card/ListRow/EmptyState/ErrorView/Banner/Badge/Segmented/Slider/ProgressBar）与 SVG 图标集，验证 `tsc --noEmit` 与 `eslint` 通过
 - [ ] 1.3 配置 React Navigation 根栈（Main 页签 + Browser/SmbForm/Player/ComicReader）与三页签骨架，验证模拟器可启动并显示三个页签
+- [ ] 1.4 实现主题系统（dark/light 两套 token、`themeMode=dark|light|system` 默认 `system`、`useAppTheme` 解析系统配色、NavigationContainer/StatusBar 联动、持久化；播放器/阅读器固定黑色），验证浅/深色切换与重启保持、`useColorScheme` 变化跟随
 
 ## 2. 原生能力层（Kotlin MediaGateway）
 
@@ -13,6 +14,7 @@
 - [ ] 2.3 实现 `SmbSource`（smbj 连接池、list/stat/readRange/readRanges/testConnection、匿名与账号认证、错误码分类）并通过临时 SMB2 服务实测列表、认证失败与随机读
 - [ ] 2.4 实现 `MediaGatewayModule` 桥接（list/stat/readRange/readRanges/testConnection/createStreams/releaseStreams/getLocalRoots/getStorageAccess/openStorageAccessSettings/setOrientation/getAppVersion）与 `MediaGatewayPackage` 注册，验证模拟器上 JS 调用返回正确数据（含旧式模块互操作层可用性）
 - [ ] 2.5 编写 `gateway` 关键逻辑单测并验证 `./gradlew :app:testDebugUnitTest` 通过
+- [ ] 2.6 为 `react-native-video@6.20.0` 实现解码方式补丁（`patch-package` + `patches/react-native-video+6.20.0.patch`：`decoderMode` prop → Android `MediaCodecSelector` 按 auto/hardware/software 排序并保留回退 + `XMVDecoder` 日志），验证 `postinstall` 应用补丁后 `assembleDebug` 通过，并在模拟器确认三种模式播放与 logcat 候选顺序
 
 ## 3. 领域层与数据层
 
@@ -30,13 +32,14 @@
 - [ ] 4.4 实现文件浏览页（目录导航、返回上级、类型筛选、刷新、权限提示、加载/空/错误态）
 - [ ] 4.5 实现视频播放器（流创建/释放、控制层、进度条拖动、±10s、横竖屏、续播与进度保存、错误重试）
 - [ ] 4.6 实现漫画阅读器（归档解析与加载态、左右/上下模式、适配切换、点击区域、滑块跳页、进度保存与恢复、错误态、流释放）
-- [ ] 4.7 实现设置页（权限状态与授权、默认阅读偏好、清除记录确认、关于）并验证与阅读器偏好联动
+- [ ] 4.7 实现设置页（外观主题三模式、播放解码方式三模式、权限状态与授权、默认阅读偏好、清除记录确认、关于）并验证主题切换、偏好持久化及与阅读器/播放器联动
+- [ ] 4.8 实现视频播放器解码方式透传（`settings.decoderMode` → `Video` 的 `decoderMode` prop，重试/重建会话重新读取）并验证设置修改后新会话生效
 
 ## 5. 集成与端到端闭环验证
 
 - [ ] 5.1 生成测试夹具（mp4/webm/mkv 视频；普通/中文/Zip64/空/坏 cbz；SMB 共享目录）并启动临时 SMB2 服务验证可访问
-- [ ] 5.2 模拟器验证本地视频（播放/暂停/seek/横竖屏/续播/退出重进）与本地漫画（翻页/跳页/模式/适配/续读）并保存截图
-- [ ] 5.3 模拟器验证 SMB 匿名与账号连接（测试失败场景）、浏览、视频播放与拖动、漫画阅读、重启持久化、多连接与根路径约束并保存截图
+- [ ] 5.2 模拟器验证本地视频（播放/暂停/seek/横竖屏/续播/退出重进、解码三模式播放与 logcat 顺序/回退）与本地漫画（翻页/跳页/模式/适配/续读），并验证主题三模式切换、跟随系统、重启保持与浅色界面截图
+- [ ] 5.3 模拟器验证 SMB 匿名与账号连接（测试失败场景）、浏览、视频播放与拖动（含解码偏好）、漫画阅读、重启持久化、多连接与根路径约束并保存截图
 - [ ] 5.4 模拟器验证异常链路（无存储权限引导、错误凭据/不可达、损坏/空压缩包、不支持文件类型）并保存截图
 - [ ] 5.5 执行 `tsc --noEmit`、`eslint`、`jest`、`./gradlew :app:testDebugUnitTest`、`./gradlew :app:assembleDebug` 并确认全部通过
 - [ ] 5.6 编写 `docs/04-test-report.md`（场景 ↔ 证据/截图映射）、更新 `README.md` 与 `docs/05-env-changes.md`，运行 `openspec validate --all` 通过

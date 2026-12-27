@@ -57,14 +57,25 @@
 8. **状态与持久化**
    - Zustand：`connectionsStore`、`recentsStore`、`settingsStore`；AsyncStorage 版本键 `xmv/v1/*`；JSON 解析失败回退默认值。
    - 最近记录按 URI 去重、`updatedAt` 倒序、上限 50；视频进度秒、漫画进度页索引；写入节流（播放中每 5s + 暂停/退出/结束）。
-   - 设置：`comicMode`、`comicFit`；阅读器与设置页共用同一 store。
+   - 设置：`themeMode`（`dark/light/system`，默认 `system`）、`decoderMode`（`auto/hardware/software`，默认 `auto`）、`comicMode`、`comicFit`；设置页、阅读器、播放器共用同一 store。
 
 9. **界面实现**
    - React Navigation 7：根部 native-stack（`Main` 页签 + `Browser/SmbForm/Player/ComicReader`），页签为 bottom-tabs。
    - 自研设计系统与 SVG 图标；进度条自绘 `PanResponder`（避免额外原生依赖与 RN 0.89 兼容风险）。
+   - 主题：`darkTokens` / `lightTokens` 两套语义 token + `useAppTheme()`（`themeMode` 为 `system` 时结合 `useColorScheme()`）；`NavigationContainer` 主题、`StatusBar` 图标颜色、所有组件随主题切换；`Player` / `ComicReader` 固定黑色沉浸。浅色 token 见 `docs/03-ui-design.md` §3.1。
    - Browser 内部维护当前目录栈，顶部/系统返回优先回上级；`Player` 进入锁横屏，退出恢复竖屏；`ComicReader` 竖向、支持沉浸式。
 
-10. **测试夹具与验证环境**
+11. **视频解码方式（用户在评审中新增的要求）**
+   - 设置项 `解码方式`：`自动`（默认）/ `优先硬解` / `优先软解`，默认 `自动`；持久化在 `settings.decoderMode`，`Player` 作为 `decoderMode` prop 传给 `Video`，作用于之后打开或重试重建的会话。
+   - `react-native-video@6.20.0` 不暴露解码器选择；用 `patch-package`（`devDependency` + `postinstall`）维护 `patches/react-native-video+6.20.0.patch`：
+     - `src/specs/VideoNativeComponent.ts` / `src/types/video.ts` 增加 `decoderMode?: 'auto'|'hardware'|'software'`。
+     - Android `ReactExoplayerViewManager.kt` 增加 `@ReactProp(name="decoderMode")`；`ReactExoplayerView.java` 保存模式，在构造 `DefaultRenderersFactory` 时 `.setMediaCodecSelector(selector)`。
+     - 选择器对 `MediaCodecUtil.getDecoderInfos(mimeType, secure, tunneling)` 结果按模式稳定排序：`hardware` 硬解在前、`software` 软解在前、`auto` 原序；始终保留两类候选以配合 `setEnableDecoderFallback(true)` 回退。软解判定优先用 `MediaCodecInfo.hardwareAccelerated`（API 29+），低版本按名称启发式（`c2.android`/`OMX.google`/`OMX.ffmpeg` 等）。
+     - 打一条 `XMVDecoder` logcat 日志（模式与候选 codec 名称顺序）用于 E2E 验证。
+   - 限制：不内置 FFmpeg 等第三方软解库，"软解"依赖设备自带软件解码器；设备缺少对应解码器时回退/正常报播放失败。
+   - 备选：自研 ExoPlayer 原生模块（成本过高，否决）；只读展示解码信息（不满足"设置中可选项"的要求，否决）。
+
+12. **测试夹具与验证环境**
     - 视频：公开 10s 小样本 mp4/webm + 一份 mkv/mov（从公开样本下载）。
     - 漫画：脚本生成 PNG 页面 + `zip`/Python 打包普通 cbz、Zip64 cbz、中文名、目录/垃圾项、空包、坏包。
     - SMB：`impacket` SMB2 服务端（匿名与账号各验证），跑在宿主 4450 端口，模拟器经 `10.0.2.2` 访问。
@@ -80,6 +91,9 @@
 - [GBK 编码旧 zip 乱码] → 文档声明限制与后续原生转码路径。
 - [凭据明文存 AsyncStorage] → 仅应用私有目录、不出现在日志/URL；预留 CredentialVault 加密接口。
 - [ZIP 中央目录/本地头读取在 SMB 上多次往返] → `readRanges` 单句柄批量读；页面流延迟创建前先解析全部页面切片（数百页内可接受），后续可并行化。
+- [patch-package 补丁与依赖升级/新架构 codegen 冲突] → 锁定 `react-native-video@6.20.0`；`postinstall` 应用补丁并在 `tsc`/Gradle 构建中验证；升级前重验补丁上下文与三模式实测。
+- [浅色主题对比度不足或遗漏硬编码颜色] → 全部界面颜色只走主题 token（禁止直接写死 hex）；深/浅两套均截图核对。
+- [设备缺少某类解码器导致"优先软解/硬解"不可用] → 模式均为"优先"并保留另一类回退；设置页文案明确不含第三方软解库；三模式均用模拟器实测与 logcat 佐证。
 
 ## Migration Plan
 

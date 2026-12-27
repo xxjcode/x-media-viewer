@@ -56,7 +56,7 @@
   figure.device figcaption { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 10px; }
   figure.device figcaption .num { min-width: 24px; height: 20px; padding: 0 6px; border-radius: 6px; background: rgba(79,141,255,.14); color: #8ab4ff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
   figure.device .note { margin-top: 9px; color: var(--text-muted); font-size: 11.5px; line-height: 1.55; }
-  .phone { width: 320px; height: 640px; border-radius: 30px; background: var(--bg); border: 1px solid #202a3c; box-shadow: 0 26px 60px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.02); overflow: hidden; position: relative; display: flex; flex-direction: column; flex: none; }
+  .phone { width: 320px; height: 640px; border-radius: 30px; background: var(--bg); color: var(--text); border: 1px solid #202a3c; box-shadow: 0 26px 60px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.02); overflow: hidden; position: relative; display: flex; flex-direction: column; flex: none; }
   .phone.landscape { width: 640px; height: 320px; border-radius: 24px; }
   .phone.dark { background: #05070a; }
   /* icons */
@@ -259,6 +259,39 @@
   .divider { height: 1px; background: var(--border); margin: 12px 0; }
   .footnote { max-width: 1460px; margin: 36px auto 0; padding-top: 18px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 12px; line-height: 1.7; }
   .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--text-secondary); background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+  /* compact settings blocks */
+  .setting-block { padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+  .setting-block + .setting-block { border-top: 1px solid var(--border); }
+  .setting-block .sb-title { font-size: 12.5px; font-weight: 650; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .setting-block .sb-title em { font-style: normal; font-size: 10.5px; color: var(--text-muted); font-weight: 500; }
+  .setting-block .sb-help { font-size: 10.5px; color: var(--text-muted); line-height: 1.5; }
+  /* light theme preview (浅色主题 token) */
+  .phone.light {
+    --bg: #F4F6FB; --surface: #FFFFFF; --surface-alt: #EDF2FA; --border: #DCE4F0;
+    --text: #111827; --text-secondary: #56637A; --text-muted: #8794A8;
+    --primary: #2F6BE0; --primary-pressed: #2558C2; --violet: #6F4FE8; --teal: #0C9485;
+    --success: #0B8A5F; --warning: #B45309; --danger: #D14343;
+    background: var(--bg); color: var(--text); border-color: #D6DEEB;
+  }
+  .phone.light .tabbar { background: #FFFFFF; border-color: var(--border); }
+  .phone.light .tab { color: #8794A8; }
+  .phone.light .tab.active { color: var(--primary); }
+  .phone.light .seg { background: #EDF2FA; }
+  .phone.light .seg span.on { background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.10); }
+  .phone.light .progress { background: #E0E7F1; }
+  .phone.light .badge.success { color: #0B7A55; }
+  .phone.light .badge.blue { color: #2456C4; }
+  .phone.light .badge.warning { color: #9A4A06; }
+  .phone.light .badge.violet { color: #5B3FD0; }
+  .phone.light .badge.teal { color: #0A7C70; }
+  .phone.light .badge.muted { color: var(--text-secondary); }
+  .phone.light .q.blue { background: linear-gradient(150deg, rgba(47,107,224,.14), rgba(47,107,224,.04)); border-color: rgba(47,107,224,.26); }
+  .phone.light .q.teal { background: linear-gradient(150deg, rgba(12,148,133,.13), rgba(12,148,133,.03)); border-color: rgba(12,148,133,.24); }
+  .phone.light .q.blue .qic { background: rgba(47,107,224,.16); color: #2456C4; }
+  .phone.light .q.teal .qic { background: rgba(12,148,133,.14); color: #0A7C70; }
+  .phone.light .vthumb .badge-play { background: rgba(255,255,255,.84); color: #111827; }
+  .phone.light .empty .art { background: rgba(47,107,224,.08); border-color: rgba(47,107,224,.2); color: #2F6BE0; }
+  .phone.light .row .meta b { font-weight: 700; }
 </style>
 </head>
 <body>
@@ -314,9 +347,9 @@
 <nav class="toc">
   <a href="#home">首页</a>
   <a href="#sources">来源</a>
+  <a href="#settings">设置与外观</a>
   <a href="#smb">SMB 连接</a>
   <a href="#browser">文件浏览</a>
-  <a href="#settings">设置</a>
   <a href="#player">视频播放</a>
   <a href="#reader">漫画阅读</a>
   <a href="#states">空 / 错 / 加载状态</a>
@@ -434,8 +467,8 @@
 
 <!-- ===================== 来源 & 设置 ===================== -->
 <section id="sources">
-  <h2>来源与设置</h2>
-  <p class="sec-desc">来源页集中管理本机入口与多个 SMB 连接；设置页负责权限、阅读默认值与数据清理。</p>
+  <h2>来源</h2>
+  <p class="sec-desc">来源页集中管理本机入口与多个 SMB 连接；点击连接即从配置的根路径开始浏览。</p>
   <div class="devices">
 
     <!-- 03 来源 -->
@@ -493,16 +526,41 @@
       <p class="note">右上角“+”与底部“添加 SMB 连接”都进入同一表单；左侧本机存储未授权时右侧徽标变为黄色“未授权”，点击后进入浏览页显示授权引导条。</p>
     </figure>
 
-    <!-- 09 设置 -->
+  </div>
+</section>
+
+<!-- ===================== 设置与外观 ===================== -->
+<section id="settings">
+  <h2>设置与外观</h2>
+  <p class="sec-desc">设置入口是底部第三个页签“设置”（原始第一个设置稿就对应这里的 04/05 两屏）。新增：主题三种模式（深色 / 浅色 / 跟随系统，默认跟随系统）与视频解码方式（自动 / 优先硬解 / 优先软解）。播放器与漫画阅读器始终黑色沉浸，不随浅色主题变化。</p>
+  <div class="devices">
+
+    <!-- 04 设置·外观 / 播放 / 权限 -->
     <figure class="device">
-      <figcaption><span class="num">04</span> 设置</figcaption>
+      <figcaption><span class="num">04</span> 设置 · 外观 / 播放 / 权限</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
           <div class="hero">
-            <div><h1>设置</h1><p>权限、阅读偏好与数据</p></div>
+            <div><h1>设置</h1><p>外观、播放与权限</p></div>
           </div>
           <div class="scroll">
+            <div class="group-label">外观</div>
+            <div class="list">
+              <div class="setting-block">
+                <div class="sb-title">主题 <em>立即生效并记忆</em></div>
+                <div class="seg"><span>深色</span><span>浅色</span><span class="on">跟随系统</span></div>
+                <div class="sb-help">跟随系统时随设备深浅色自动切换；播放器/阅读器保持黑色沉浸。</div>
+              </div>
+            </div>
+            <div class="group-label">播放</div>
+            <div class="list">
+              <div class="setting-block">
+                <div class="sb-title">解码方式 <em>默认自动</em></div>
+                <div class="seg"><span class="on">自动</span><span>优先硬解</span><span>优先软解</span></div>
+                <div class="sb-help">自动：硬解优先，失败回退设备软解；不含第三方软解库，能力取决于设备。</div>
+              </div>
+            </div>
             <div class="group-label">存储与权限</div>
             <div class="list">
               <div class="row">
@@ -511,14 +569,35 @@
                 <span class="tail"><span class="badge success"><svg class="icon" style="width:11px;height:11px"><use href="#i-check"/></svg>已授权</span></span>
               </div>
             </div>
+          </div>
+          <nav class="tabbar">
+            <div class="tab"><svg class="icon"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-server"/></svg><span>来源</span></div>
+            <div class="tab active"><svg class="icon"><use href="#i-settings"/></svg><span>设置</span></div>
+          </nav>
+        </div>
+      </div>
+      <p class="note">主题切换后整个应用（页签、列表、表单、弹窗）立即更新并持久化；系统深浅色变化时仅“跟随系统”模式跟随变化。解码方式写入设置，进入播放器时作为 ExoPlayer 的解码选择策略（自动 = 默认硬解优先 + 失败回退；优先软解 = MediaCodecSelector 软解排前，设备无软解则仍尝试硬解）。</p>
+    </figure>
+
+    <!-- 05 设置·阅读 / 数据 / 关于 -->
+    <figure class="device">
+      <figcaption><span class="num">05</span> 设置 · 阅读 / 数据 / 关于</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="hero">
+            <div><h1>设置</h1><p>阅读、数据与关于</p></div>
+          </div>
+          <div class="scroll">
             <div class="group-label">阅读</div>
             <div class="list">
-              <div class="row" style="flex-direction:column;align-items:stretch;gap:7px;padding-top:11px;padding-bottom:11px;">
-                <span style="font-size:12.5px;font-weight:650;">默认翻页方式</span>
+              <div class="setting-block">
+                <div class="sb-title">默认翻页方式</div>
                 <div class="seg"><span class="on">左右翻页</span><span>上下滚动</span></div>
               </div>
-              <div class="row" style="flex-direction:column;align-items:stretch;gap:7px;padding-top:11px;padding-bottom:11px;">
-                <span style="font-size:12.5px;font-weight:650;">默认页面适配</span>
+              <div class="setting-block">
+                <div class="sb-title">默认页面适配</div>
                 <div class="seg"><span>适应屏幕</span><span class="on">适应宽度</span></div>
               </div>
             </div>
@@ -530,7 +609,6 @@
                 <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
               </div>
             </div>
-
             <div class="group-label">关于</div>
             <div class="list">
               <div class="row">
@@ -546,7 +624,100 @@
           </nav>
         </div>
       </div>
-      <p class="note">“清除最近记录”弹出二次确认；确认后立即清空并按版本落盘，重启后不恢复。阅读偏好与阅读器共用同一 store，修改即生效并持久化。</p>
+      <p class="note">设置页较长，设计稿拆为上下两屏（同一页面滚动内容）。阅读默认值对之后新开的漫画生效；“清除最近记录”弹二次确认后清空并按版本落盘。</p>
+    </figure>
+
+    <!-- 20 浅色主题·首页 -->
+    <figure class="device">
+      <figcaption><span class="num">20</span> 浅色主题 · 首页（浅色 token）</figcaption>
+      <div class="phone light">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="hero">
+            <div><h1>媒体</h1><p>本地与 NAS，一处观看</p></div>
+            <div class="logo">X</div>
+          </div>
+          <div class="scroll">
+            <div class="quick">
+              <div class="q blue"><span class="qic"><svg class="icon s20"><use href="#i-folder"/></svg></span><b>本地文件</b><small>设备存储</small></div>
+              <div class="q teal"><span class="qic"><svg class="icon s20"><use href="#i-server"/></svg></span><b>添加 NAS</b><small>SMB 共享</small></div>
+            </div>
+            <div class="sec-title">继续观看 <span>1 项</span></div>
+            <div class="stack">
+              <div class="vcard">
+                <div class="vthumb a"><span class="badge-play"><svg class="icon s16"><use href="#i-play"/></svg></span></div>
+                <div class="meta">
+                  <b>Big_Buck_Bunny_360_10s</b>
+                  <small>本机存储 · 已观看 00:42 / 02:10</small>
+                  <div class="progress"><i style="width:32%"></i></div>
+                </div>
+              </div>
+            </div>
+            <div class="sec-title">最近漫画 <span>1 项</span></div>
+            <div class="stack">
+              <div class="ccard">
+                <div class="ccover c1">星海<br>旅人</div>
+                <div class="meta">
+                  <b>星海旅人 · 第 1 话</b>
+                  <small>本机存储 · 第 3 / 12 页</small>
+                  <div class="progress violet"><i style="width:25%"></i></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <nav class="tabbar">
+            <div class="tab active"><svg class="icon"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-server"/></svg><span>来源</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-settings"/></svg><span>设置</span></div>
+          </nav>
+        </div>
+      </div>
+      <p class="note">浅色 token：底色 #F4F6FB、卡片 #FFFFFF、边框 #DCE4F0、主文字 #111827、主色 #2F6BE0（保证浅底对比度）。视频缩略图、漫画封面等内容色块不变。</p>
+    </figure>
+
+    <!-- 21 浅色主题·设置 -->
+    <figure class="device">
+      <figcaption><span class="num">21</span> 浅色主题 · 设置（主题选“浅色”）</figcaption>
+      <div class="phone light">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="hero">
+            <div><h1>设置</h1><p>外观、播放与权限</p></div>
+          </div>
+          <div class="scroll">
+            <div class="group-label">外观</div>
+            <div class="list">
+              <div class="setting-block">
+                <div class="sb-title">主题 <em>立即生效并记忆</em></div>
+                <div class="seg"><span>深色</span><span class="on">浅色</span><span>跟随系统</span></div>
+                <div class="sb-help">跟随系统时随设备深浅色自动切换；播放器/阅读器保持黑色沉浸。</div>
+              </div>
+            </div>
+            <div class="group-label">播放</div>
+            <div class="list">
+              <div class="setting-block">
+                <div class="sb-title">解码方式 <em>默认自动</em></div>
+                <div class="seg"><span class="on">自动</span><span>优先硬解</span><span>优先软解</span></div>
+                <div class="sb-help">自动：硬解优先，失败回退设备软解；不含第三方软解库，能力取决于设备。</div>
+              </div>
+            </div>
+            <div class="group-label">存储与权限</div>
+            <div class="list">
+              <div class="row">
+                <span class="ico blue"><svg class="icon s20"><use href="#i-lock"/></svg></span>
+                <div class="meta"><b>文件访问权限</b><small>浏览设备存储中的视频与漫画</small></div>
+                <span class="tail"><span class="badge success"><svg class="icon" style="width:11px;height:11px"><use href="#i-check"/></svg>已授权</span></span>
+              </div>
+            </div>
+          </div>
+          <nav class="tabbar">
+            <div class="tab"><svg class="icon"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-server"/></svg><span>来源</span></div>
+            <div class="tab active"><svg class="icon"><use href="#i-settings"/></svg><span>设置</span></div>
+          </nav>
+        </div>
+      </div>
+      <p class="note">浅色主题下设置页与首页一致使用浅色 token；系统栏图标随主题切换为深色。切到“深色”或“跟随系统（设备为深色）”时恢复前面的深色视觉。</p>
     </figure>
 
   </div>
@@ -560,7 +731,7 @@
 
     <!-- 05 SMB 成功 -->
     <figure class="device">
-      <figcaption><span class="num">05</span> SMB 表单 · 测试连接成功</figcaption>
+      <figcaption><span class="num">06</span> SMB 表单 · 测试连接成功</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -604,7 +775,7 @@
 
     <!-- 06 SMB 失败 -->
     <figure class="device">
-      <figcaption><span class="num">06</span> SMB 表单 · 测试失败（认证错误）</figcaption>
+      <figcaption><span class="num">07</span> SMB 表单 · 测试失败（认证错误）</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -657,7 +828,7 @@
 
     <!-- 07 本地浏览 -->
     <figure class="device">
-      <figcaption><span class="num">07</span> 文件浏览 · 本地目录</figcaption>
+      <figcaption><span class="num">08</span> 文件浏览 · 本地目录</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -711,7 +882,7 @@
 
     <!-- 08 未授权 -->
     <figure class="device">
-      <figcaption><span class="num">08</span> 文件浏览 · 本地未授权</figcaption>
+      <figcaption><span class="num">09</span> 文件浏览 · 本地未授权</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -746,7 +917,7 @@
 
     <!-- 10 SMB 浏览 -->
     <figure class="device">
-      <figcaption><span class="num">09</span> 文件浏览 · SMB（根路径边界）</figcaption>
+      <figcaption><span class="num">10</span> 文件浏览 · SMB（根路径边界）</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -800,7 +971,7 @@
 
     <!-- 11 播放器横屏 -->
     <figure class="device wide">
-      <figcaption><span class="num">10</span> 视频播放器 · 横屏（控制层显示）</figcaption>
+      <figcaption><span class="num">11</span> 视频播放器 · 横屏（控制层显示）</figcaption>
       <div class="phone landscape">
         <div class="player">
           <svg class="art" viewBox="0 0 640 320" preserveAspectRatio="xMidYMid slice">
@@ -841,7 +1012,7 @@
 
     <!-- 12 播放器竖屏 -->
     <figure class="device">
-      <figcaption><span class="num">11</span> 视频播放器 · 竖屏</figcaption>
+      <figcaption><span class="num">12</span> 视频播放器 · 竖屏</figcaption>
       <div class="phone dark">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -888,7 +1059,7 @@
 
     <!-- 13 播放器错误 -->
     <figure class="device wide">
-      <figcaption><span class="num">12</span> 视频播放器 · 播放失败</figcaption>
+      <figcaption><span class="num">13</span> 视频播放器 · 播放失败</figcaption>
       <div class="phone landscape">
         <div class="player" style="background:#05070b;">
           <svg class="art" viewBox="0 0 640 320" preserveAspectRatio="xMidYMid slice" style="opacity:.35;filter:blur(2px);">
@@ -924,7 +1095,7 @@
 
     <!-- 14 左右分页 -->
     <figure class="device">
-      <figcaption><span class="num">13</span> 漫画阅读器 · 左右分页（工具栏显示）</figcaption>
+      <figcaption><span class="num">14</span> 漫画阅读器 · 左右分页（工具栏显示）</figcaption>
       <div class="phone dark">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -986,7 +1157,7 @@
 
     <!-- 15 上下滚动 -->
     <figure class="device">
-      <figcaption><span class="num">14</span> 漫画阅读器 · 上下滚动（工具栏显示）</figcaption>
+      <figcaption><span class="num">15</span> 漫画阅读器 · 上下滚动（工具栏显示）</figcaption>
       <div class="phone dark">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -1052,7 +1223,7 @@
 
     <!-- 16 漫画错误 -->
     <figure class="device">
-      <figcaption><span class="num">15</span> 漫画阅读器 · 损坏归档错误</figcaption>
+      <figcaption><span class="num">16</span> 漫画阅读器 · 损坏归档错误</figcaption>
       <div class="phone dark">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -1085,7 +1256,7 @@
 
     <!-- 17 加载 -->
     <figure class="device">
-      <figcaption><span class="num">16</span> 文件浏览 · 加载中</figcaption>
+      <figcaption><span class="num">17</span> 文件浏览 · 加载中</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -1111,7 +1282,7 @@
 
     <!-- 18 空目录 -->
     <figure class="device">
-      <figcaption><span class="num">17</span> 文件浏览 · 空目录</figcaption>
+      <figcaption><span class="num">18</span> 文件浏览 · 空目录</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">
@@ -1134,7 +1305,7 @@
 
     <!-- 19 SMB 错误 -->
     <figure class="device">
-      <figcaption><span class="num">18</span> SMB 浏览 · 连接失败</figcaption>
+      <figcaption><span class="num">19</span> SMB 浏览 · 连接失败</figcaption>
       <div class="phone">
         <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
         <div class="screen">

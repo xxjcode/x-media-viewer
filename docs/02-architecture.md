@@ -52,7 +52,18 @@ flowchart TB
 | ADR-9 | 本地浏览走 `MANAGE_EXTERNAL_STORAGE` + 应用内引导；应用目录兜底 | MVP 直接按路径浏览体验最好；不引入 SAF 文档树复杂度，留作迭代 |
 | ADR-10 | 自研轻量组件：SVG 图标、自绘进度条、无 UI 库 | 减少与 RN 0.89 的兼容面；统一视觉语言 |
 | ADR-11 | 清晰凭据存储暂用应用沙箱 AsyncStorage | 先保证闭环；架构预留 `CredentialVault` 接口，迭代接入 Android Keystore 加密（见 §9） |
-| ADR-12 | 单深色主题（影音场景） | 降低首版设计面，视觉聚焦内容 |
+| ADR-12 | 主题三种模式：深色 / 浅色 / 跟随系统（默认跟随系统），持久化；播放器/阅读器始终黑色沉浸 | 用户明确要求；所有界面颜色走语义 token（`ThemeTokens` 两套值），`useAppTheme()` 解析 `themeMode + useColorScheme()`；导航主题、状态栏图标颜色随主题联动。备选"仅深色"被否决（不满足用户对浅色/跟随系统的要求） |
+| ADR-13 | 视频解码方式偏好：`自动 / 优先硬解 / 优先软解`，默认 `自动` | `react-native-video@6.20.0` 默认硬解优先 + 自动回退（`setEnableDecoderFallback(true)`），但不暴露选择器；为满足设置项，用 `patch-package` 给其 Android ExoPlayer 视图加 `decoderMode` 属性：按模式构造 `MediaCodecSelector` 对 `MediaCodecUtil.getDecoderInfos` 结果排序（hardwareAccelerated / 名称启发式），列表仍保留另一类解码器作为回退。不内置 FFmpeg 等第三方软解库；"软解"=设备自带软件解码器，设备不支持时自动回退硬解或正常报播放失败。备选：自研播放器原生模块（成本过高）、只读展示（不满足设置选项要求） |
+
+### 2.1 主题与解码偏好落地
+
+- 主题：`src/ui/theme.ts` 提供 `darkTokens` / `lightTokens` 两套语义 token 与 `useAppTheme()`（读取 `settings.themeMode`，为 `system` 时用 `useColorScheme()` 解析）；`NavigationContainer` 的 theme、`StatusBar` 图标颜色、所有 Screen/组件样式都消费当前 token。`Player` 与 `ComicReader` 强制黑色沉浸，不参与主题切换。主题切换后立即重渲染并写入 `xmv/v1/settings`。
+- 解码：`Player` 在创建/重试时把 `settings.decoderMode` 作为 `decoderMode` prop 传给 `Video`。Android 侧通过 `patches/react-native-video+6.20.0.patch`（`patch-package`，`postinstall` 自动应用）修改 `ReactExoplayerView`：在构造 `DefaultRenderersFactory` 时设置 `MediaCodecSelector`：
+  - `auto`：不干预（硬解优先 + `setEnableDecoderFallback(true)`）。
+  - `hardware`：硬解解码器排前、软解排后（保留回退）。
+  - `software`：软解解码器排前、硬解排后（保留回退；设备无对应软解时仍可用硬解）。
+  - `hardwareAccelerated` 不可用的旧 API 用解码器名称启发式（`c2.android` / `OMX.google` / `OMX.ffmpeg` / `OMX.SEC` 软解关键字）区分；补丁输出 `XMVDecoder` logcat 日志（模式与实际候选顺序）供 E2E 校验。
+- 解码方式修改只影响之后打开（或重试重建）的播放器会话，不中断正在播放的视频。
 
 ## 3. 原生桥接协议（MediaGateway）
 
@@ -147,7 +158,9 @@ AsyncStorage 键（前缀 `xmv/v1/`）：
 | --- | --- | --- |
 | `connections` | `SmbConnection[]` | `{id,name,host,port,share,rootPath,username,password,anonymous,createdAt,updatedAt}`；`rootPath` 为共享内相对子目录，`''` = 共享根。浏览页以 `rootPath` 为不可越过的根边界；最近记录仍存共享内完整相对路径 |
 | `recents` | `RecentItem[]`（上限 50，按 `updatedAt` 倒序） | `{uri,kind,title,sourceLabel,progress,total,updatedAt}`；`progress` 视频为秒、漫画为页码（0 基） |
-| `settings` | `{comicMode:'horizontal'|'vertical', comicFit:'contain'|'width'}` | 阅读偏好 |
+| `settings` | `{themeMode:'dark'|'light'|'system', decoderMode:'auto'|'hardware'|'software', comicMode:'horizontal'|'vertical', comicFit:'contain'|'width'}` | 偏好设置；默认 `themeMode:'system'`、`decoderMode:'auto'`、`comicMode:'horizontal'`、`comicFit:'width'` |
+
+- 存储实现说明：AsyncStorage 是键值接口，Android 上底层由 SQLite（`RKStorage`）承载，但本项目**不自建 SQLite 业务表**，每个键存一份 JSON 文档；数据量小、易迁移，未来需要书架/检索等再通过 OpenSpec change 引入表结构并做一次性迁移。
 
 约束：进去重复 URI 覆盖更新；进度保存节流（播放中每 5s + 暂停/退出/结束时落盘）；JSON 损坏时回落默认值不崩溃；SMB 连接被删除后，打开其历史记录提示"连接已被删除"并允许从首页清除。
 
@@ -192,6 +205,6 @@ AsyncStorage 键（前缀 `xmv/v1/`）：
 | 状态仓库 | Jest | 连接 CRUD、最近记录去重/上限/进度更新、JSON 损坏回落（mock AsyncStorage） |
 | 原生纯逻辑 | Gradle JVM 单测（`./gradlew testDebugUnitTest`） | Range 头解析、Loopback HTTP 服务对本地文件与 ZIP 条目的 200/206/416/HEAD 行为、流注册表 |
 | 构建 | Gradle | `assembleDebug`、`compileDebugKotlin`、`tsc --noEmit`、`eslint` |
-| 端到端 | 模拟器 + adb + impacket SMB2 | 本地/SMB × 视频/漫画、异常态、重启持久化、截图目检 |
+| 端到端 | 模拟器 + adb + impacket SMB2 | 本地/SMB × 视频/漫画、异常态、重启持久化、主题三模式与浅色界面截图、解码三模式播放与 logcat 校验、截图目检 |
 
 不使用对整个 App 的脆性快照测试；E2E 以"业务可观察结果"（播放进度变化、页码变化、文件列表内容、页面截图）为准。
