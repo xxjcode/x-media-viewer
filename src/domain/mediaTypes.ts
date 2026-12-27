@@ -97,40 +97,52 @@ export function subtitleInfo(
   return SUBTITLE_FORMATS[ext] ?? null;
 }
 
+const LANGUAGE_LABELS: Record<string, string> = {
+  zh: '中文',
+  chs: '中文',
+  chi: '中文',
+  zho: '中文',
+  'zh-cn': '中文',
+  'zh-hans': '中文',
+  'zh-sg': '中文',
+  cn: '中文',
+  cht: '繁體中文',
+  'zh-tw': '繁體中文',
+  'zh-hk': '繁體中文',
+  'zh-hant': '繁體中文',
+  tw: '繁體中文',
+  en: 'English',
+  eng: 'English',
+  ja: '日本語',
+  jpn: '日本語',
+  jp: '日本語',
+  ko: '한국어',
+  kor: '한국어',
+  kr: '한국어',
+};
+
+function normalizeLanguageTag(tag: string): string {
+  return tag.toLowerCase().replace(/_/g, '-');
+}
+
+export function isKnownLanguageTag(tag?: string): boolean {
+  if (!tag) {
+    return false;
+  }
+  const key = normalizeLanguageTag(tag);
+  return LANGUAGE_LABELS[key] !== undefined || key.startsWith('en-');
+}
+
 export function languageLabel(tag?: string): string | undefined {
   if (!tag) {
     return undefined;
   }
-  const key = tag.toLowerCase().replace(/_/g, '-');
-  if (
-    key === 'zh' ||
-    key === 'chs' ||
-    key === 'chi' ||
-    key === 'zho' ||
-    key === 'zh-cn' ||
-    key === 'zh-hans' ||
-    key === 'zh-sg' ||
-    key === 'cn'
-  ) {
-    return '中文';
+  const key = normalizeLanguageTag(tag);
+  if (LANGUAGE_LABELS[key] !== undefined) {
+    return LANGUAGE_LABELS[key];
   }
-  if (
-    key === 'cht' ||
-    key === 'zh-tw' ||
-    key === 'zh-hk' ||
-    key === 'zh-hant' ||
-    key === 'tw'
-  ) {
-    return '繁體中文';
-  }
-  if (key === 'en' || key === 'eng' || key.startsWith('en-')) {
+  if (key.startsWith('en-')) {
     return 'English';
-  }
-  if (key === 'ja' || key === 'jpn' || key === 'jp') {
-    return '日本語';
-  }
-  if (key === 'ko' || key === 'kor' || key === 'kr') {
-    return '한국어';
   }
   return tag;
 }

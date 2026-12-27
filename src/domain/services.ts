@@ -20,10 +20,15 @@ import {
   fileKind,
   IMAGE_EXTENSIONS,
   imageMime,
+  languageLabel,
+  subtitleInfo,
   videoMime,
   type FileKind,
 } from './mediaTypes';
-import {matchSubtitleCandidates} from './subtitles';
+import {
+  languageTagFromSubtitleName,
+  matchSubtitleCandidates,
+} from './subtitles';
 import {parseZipDirectory} from './zip';
 
 export interface BrowseEntry {
@@ -71,9 +76,13 @@ export async function createVideoStream(
   return info;
 }
 
+export type SubtitleOrigin = 'auto' | 'manual';
+
 export interface SubtitleTrack {
-  id: string;
+  key: string;
   name: string;
+  path: string;
+  origin: SubtitleOrigin;
   format: string;
   languageLabel?: string;
   languageTag?: string;
@@ -82,15 +91,108 @@ export interface SubtitleTrack {
   url: string;
 }
 
+interface SubtitleFileInput {
+  ref: ProviderRef;
+  name: string;
+  format: string;
+  mime: string;
+  languageLabel?: string;
+  languageTag?: string;
+  origin: SubtitleOrigin;
+}
+
+function subtitleFileRef(dirRef: ProviderRef, name: string): ProviderRef {
+  return dirRef.scheme === 'local'
+    ? {scheme: 'local', path: joinLocalPath(dirRef.path, name)}
+    : {...dirRef, path: joinRelativePath(dirRef.path, name)};
+}
+
+function subtitleTrackKey(ref: ProviderRef): string {
+  return ref.scheme === 'local' ? ref.path : `smb:${ref.share}:${ref.path}`;
+}
+
+function subtitleDirectoryRef(fileRef: ProviderRef): ProviderRef {
+  return fileRef.scheme === 'local'
+    ? {scheme: 'local', path: parentLocalPath(fileRef.path)}
+    : {...fileRef, path: parentRelativePath(fileRef.path)};
+}
+
+async function createSubtitleTracks(
+  files: SubtitleFileInput[],
+): Promise<SubtitleTrack[]> {
+  if (files.length === 0) {
+    return [];
+  }
+  const requests: StreamRequest[] = files.map(file => ({
+    source: file.ref,
+    mime: file.mime,
+    name: file.name,
+    textConversion: 'auto-utf8',
+  }));
+  const streams = await gateway.createStreams(requests);
+  const tracks: SubtitleTrack[] = [];
+  for (let i = 0; i < files.length; i++) {
+    const stream = streams[i];
+    if (!stream) {
+      continue;
+    }
+    const file = files[i];
+    tracks.push({
+      key: subtitleTrackKey(file.ref),
+      name: file.name,
+      path: file.ref.path,
+      origin: file.origin,
+      format: file.format,
+      languageLabel: file.languageLabel,
+      languageTag: file.languageTag,
+      textTrackType: file.mime,
+      streamId: stream.id,
+      url: stream.url,
+    });
+  }
+  return tracks;
+}
+
+export async function listSubtitleDirectory(
+  dirRef: ProviderRef,
+): Promise<BrowseEntry[]> {
+  const entries = await listDirectory(dirRef);
+  return entries.filter(entry => entry.isDirectory || entry.kind === 'subtitle');
+}
+
+export async function createSubtitleTrack(
+  fileRef: ProviderRef,
+  fileName: string,
+): Promise<SubtitleTrack> {
+  const name = baseName(fileName);
+  const info = subtitleInfo(name);
+  if (!info) {
+    throw new AppError('INVALID_ARGUMENT', '不支持的字幕格式');
+  }
+  const languageTag = languageTagFromSubtitleName(name);
+  const [track] = await createSubtitleTracks([
+    {
+      ref: fileRef,
+      name,
+      format: info.format,
+      mime: info.mime,
+      languageLabel: languageLabel(languageTag),
+      languageTag,
+      origin: 'manual',
+    },
+  ]);
+  if (!track) {
+    throw new AppError('STREAM_FAILED');
+  }
+  return track;
+}
+
 export async function discoverSubtitles(
   fileRef: ProviderRef,
   fileName: string,
 ): Promise<SubtitleTrack[]> {
   try {
-    const dirRef: ProviderRef =
-      fileRef.scheme === 'local'
-        ? {scheme: 'local', path: parentLocalPath(fileRef.path)}
-        : {...fileRef, path: parentRelativePath(fileRef.path)};
+    const dirRef = subtitleDirectoryRef(fileRef);
     const entries = await gateway.list(dirRef);
     const candidates = matchSubtitleCandidates(
       fileName,
@@ -99,35 +201,17 @@ export async function discoverSubtitles(
     if (candidates.length === 0) {
       return [];
     }
-    const requests: StreamRequest[] = candidates.map(candidate => ({
-      source:
-        dirRef.scheme === 'local'
-          ? {scheme: 'local', path: joinLocalPath(dirRef.path, candidate.name)}
-          : {...dirRef, path: joinRelativePath(dirRef.path, candidate.name)},
-      mime: candidate.mime,
-      name: candidate.name,
-      textConversion: 'auto-utf8',
-    }));
-    const streams = await gateway.createStreams(requests);
-    const tracks: SubtitleTrack[] = [];
-    for (let i = 0; i < candidates.length; i++) {
-      const stream = streams[i];
-      if (!stream) {
-        continue;
-      }
-      const candidate = candidates[i];
-      tracks.push({
-        id: candidate.name,
+    return await createSubtitleTracks(
+      candidates.map(candidate => ({
+        ref: subtitleFileRef(dirRef, candidate.name),
         name: candidate.name,
         format: candidate.format,
+        mime: candidate.mime,
         languageLabel: candidate.languageLabel,
         languageTag: candidate.languageTag,
-        textTrackType: candidate.mime,
-        streamId: stream.id,
-        url: stream.url,
-      });
-    }
-    return tracks;
+        origin: 'auto' as const,
+      })),
+    );
   } catch {
     // Subtitle failures must never block video playback.
     return [];

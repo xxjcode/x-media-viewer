@@ -1,7 +1,7 @@
 # 验证报告（阶段 3 端到端闭环）
 
 > 项目：XMediaViewer（本地 + NAS 视频播放 / 漫画阅读 Android MVP）
-> 日期：2026-12-27
+> 日期：2026-12-27（2026-12-28 补充手动字幕选择自测修复）
 > 对应 OpenSpec 变更：`deliver-mvp`（`openspec/changes/deliver-mvp/`）
 > 结论：**阶段 2 实现与阶段 3 自动化 + 模拟器端到端验证完成，主链路与异常链路通过**；未覆盖项与已知限制见第 8 节，请用户审核。
 
@@ -15,7 +15,7 @@
 | 视频内核 | react-native-video 6.20.0 + Media3/ExoPlayer 1.8.0（含 `patches/react-native-video+6.20.0.patch`） |
 | 模拟器 | `emulator-5554`：sdk_gphone64_x86_64（Android 13 / API 33），竖屏 320×640 @160dpi，横屏 640×320 |
 | SMB 服务端 | impacket 0.13.1 `smbserver.py -smb2support`（宿主机，模拟器经 `10.0.2.2` 访问） |
-| 测试工具 | adb、uiautomator dump、Jest 29、Gradle `testDebugUnitTest`、OpenSpec 2.4.2、`scripts/verify.sh` |
+| 测试工具 | adb、uiautomator dump、Jest 35、Gradle `testDebugUnitTest`、OpenSpec 2.4.2、`scripts/verify.sh` |
 
 ## 2. 自动化检查结果
 
@@ -25,14 +25,14 @@
 | --- | --- | --- |
 | TypeScript | `npx tsc --noEmit` | 通过（0 error） |
 | ESLint | `npx eslint App.tsx src __tests__ jest.setup.js` | 通过（0 error；178 warnings：`no-inline-styles` 151、`no-void` 16、`no-bitwise` 8、`react/no-unstable-nested-components` 2、`no-shadow` 1） |
-| Jest | `npx jest --silent` | 4 suites / **29 tests passed** |
+| Jest | `npx jest --silent` | 4 suites / **35 tests passed**（含手动字幕目录过滤、任意文件名建流、SMB 文件引用、语言后缀推断与错误路径） |
 | Kotlin JVM 单测 | `./gradlew :app:testDebugUnitTest` | `HttpRangeTest` 3 + `StreamingTest` 6 + `SmbIdentityTest` 5 = **14 tests passed** |
 | Debug 构建 | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL；APK `android/app/build/outputs/apk/debug/app-debug.apk`（约 176 MB，含调试符号） |
 | Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL（10m 7s，282 tasks；4 个 ABI；产物 `android/app/build/outputs/apk/release/app-release.apk` 约 78 MB，模板 debug keystore 签名）；`adb install -r` 后**无需 Metro**独立启动，首页/播放/主题跟随均正常 |
 | OpenSpec | `openspec validate --all` | `change/deliver-mvp` 通过（1 passed, 0 failed） |
 | 夹具脚本 | `python3 scripts/gen-fixtures.py --out <tmp>` | 冒烟通过（生成 14 个 XMVTest 夹具文件） |
 
-Jest 覆盖：`location.test.ts`（URI 编解码、中文/空格、路径规范化与越界、自然排序、媒体类型、字幕语言与格式、大小/时长格式化）、`zip.test.ts`（字幕同目录匹配、普通/存储/deflate/目录/Zip64/截断/随机字节 ZIP 目录解析）、`services.test.ts`（目录过滤排序、漫画筛选/自然排序/归档切片/stored/错误码、字幕发现与 SMB 父路径、失败静默）、`stores.test.ts`（设置/连接/最近记录持久化、损坏 JSON 回落、校验、去重/上限/进度）。
+Jest 覆盖：`location.test.ts`（URI 编解码、中文/空格、路径规范化与越界、自然排序、媒体类型、字幕语言与格式、大小/时长格式化）、`zip.test.ts`（字幕同目录匹配、任意文件名语言后缀推断、普通/存储/deflate/目录/Zip64/截断/随机字节 ZIP 目录解析）、`services.test.ts`（目录过滤排序、漫画筛选/自然排序/归档切片/stored/错误码、字幕发现与 SMB 父路径及失败静默、手动字幕目录过滤/错误上抛/任意文件名建流/语言推断/SMB 路径/非法格式与失败传播）、`stores.test.ts`（设置/连接/最近记录持久化、损坏 JSON 回落、校验、去重/上限/进度）。
 
 Kotlin JVM 覆盖：`HttpRangeTest`（Range 解析、非法/越界、无 Range 回退）；`StreamingTest`（本地 Range 200/206/416/HEAD、404、stored/deflate 归档切片 Range、GBK/UTF-8 BOM/UTF-16LE/UTF-16BE → UTF-8 转码、release 后 404、**单本漫画资源 1100 页无按页上限且 `/c/<bookId>/<index>` 懒解析本地头并支持 Range/HEAD/释放后 404**）；`SmbIdentityTest`（Windows/NAS 账号 `域\用户名`、`MicrosoftAccount\邮箱`、`.\本地用户` 与异常反斜杠输入的解析）。
 
@@ -102,6 +102,8 @@ SMB 错误码映射另用宿主机 JVM 探针（临时 `SmbProbeTest`，验证�
 | C9 | 播放失败与重试 | 打开 `broken.mp4` 显示"播放失败，可能是不支持的文件格式"+ 重试/返回；重试重新走流创建并再次进入错误态；返回回到浏览页 | `14-player-error.png` |
 | C10 | 解码方式三模式 | `优先软解`：`XMVDecoder: mode=software ... order=c2.android.avc.decoder,c2.goldfish.h264.decoder`；`优先硬解`：`order=c2.goldfish.h264.decoder,c2.android.avc.decoder`（均保留全部候选用于回退）；`自动`：走 `MediaCodecSelector.DEFAULT`（不打日志） | logcat 记录；设置见 `24-settings-light.png` |
 | C11 | 解码设置即时生效范围 | 修改设置后在新的播放会话生效（重试/重开播放器重新读取 `decoderMode`） | 步骤记录（软/硬两次新会话日志） |
+| C12 | 手动选择任意文件名字幕（本地） | `clip.mp4` 同目录无同名侧车字幕时面板显示"未找到字幕"并提供"选择其他字幕…"；选择器默认进入视频目录 `inner`，列出 `unmatched.srt`（不要求与视频同名）；选择后标注"手动添加"、立即渲染中文、播放位置保持 00:02 | 步骤记录（回归截图按用户要求不提交） |
+| C13 | 手动字幕子目录 / 上级 / GBK / 多轨 | 选择器可进入 `sub/` 选 `child.zh.srt`（GBK）显示"中文 · SRT"并正常渲染中文；可点"上一级"到父目录看到 `parent.srt`；面板可容纳/滚动多条轨道并高亮当前轨道；重复点击已有轨道不重复建流 | 步骤记录（回归截图按用户要求不提交） |
 
 ### 4.4 漫画阅读（本地）
 
@@ -128,6 +130,7 @@ SMB 错误码映射另用宿主机 JVM 探针（临时 `SmbProbeTest`，验证�
 | E6 | 多连接并存 / 编辑 / 删除 | 同时存在匿名与账号两条连接；编辑表单回填并更新；删除弹确认框，确认后从列表移除 | `02-sources-connections.png`、`30-smb-delete-confirm.png` |
 | E7 | 表单校验 | 空表单保存时展示必填错误（名称/地址/共享名/用户名等）且不跳转 | `05-smb-form-validation.png` |
 | E8 | 连接错误分类 | 宿主机 JVM 探针验证 `SMB_ROOT_NOT_FOUND` / `SMB_SHARE_NOT_FOUND` / `SMB_UNREACHABLE` / `SMB_AUTH_FAILED` 映射；UI 层错误文案与表单横幅展示一致 | 第 3 节记录 |
+| E9 | SMB 手动选择字幕 | 匿名 SMB（共享根为来源根）打开 `inner/clip.mp4`：选择器默认 `share/inner`，可进入 `subs/` 选择 GBK `smb-child.zh.srt` 显示中文，也可"上一级"到 `share` 选择 `parent.srt`；选择后 SMB 视频继续播放且位置恢复 | 步骤记录（回归截图按用户要求不提交） |
 
 ### 4.6 异常与边界
 
@@ -145,10 +148,10 @@ SMB 错误码映射另用宿主机 JVM 探针（临时 `SmbProbeTest`，验证�
 
 | PRD 条目 | 验收要点 | 结果与证据 |
 | --- | --- | --- |
-| R1 视频播放 | mp4/webm/mkv 播放、暂停/seek/±10s、横竖屏、续播、字幕自动/切换/关闭、解码偏好、失败提示 | 通过：C1–C11（截图 09–16b；logcat `XMVDecoder`） |
+| R1 视频播放 | mp4/webm/mkv 播放、暂停/seek/±10s、横竖屏、续播、字幕自动/手动选择/切换/关闭、解码偏好、失败提示 | 通过：C1–C13（截图 09–16b；logcat `XMVDecoder`；手动字幕回归步骤记录） |
 | R2 漫画阅读 | zip/cbz 列表与翻页、左右/上下、适配、跳页、续读、损坏/空/加密提示 | 通过：D1–D8（截图 17–23） |
 | R3 本地读取 | 本机存储 + 应用目录、权限引导与兜底、目录/筛选/刷新 | 通过：B1–B6（截图 06、06b、08） |
-| R4 NAS / SMB | 匿名与账号、测试连接失败提示、多连接、rootPath 边界、浏览/视频/漫画/字幕 | 通过：E1–E8（截图 02–05、07、16、16b、29–31） |
+| R4 NAS / SMB | 匿名与账号、测试连接失败提示、多连接、rootPath 边界、浏览/视频/漫画/字幕（自动与手动） | 通过：E1–E9（截图 02–05、07、16、16b、29–31；手动字幕回归步骤记录） |
 | R5 统一体验与基础能力 | 首页最近记录/空态、来源管理、设置、主题三模式与跟随系统、持久化、关于、清除记录 | 通过：A1–A6（截图 01、24–28） |
 | R6 可迭代架构 | 原生桥契约、ProviderRef 抽象、资源释放、错误码归一、OpenSpec 校验、文档与一键验证脚本 | 通过：见第 2、3 节与 `docs/02-architecture.md`、`openspec validate --all` |
 
@@ -167,6 +170,7 @@ OpenSpec 能力映射：`app-shell` → A1–A6；`media-library` → B1/B5/B6�
 | 编辑 SMB 表单底部"删除连接"被挤出 | 底部按钮与删除链接同行 | 底部改为按钮行 + 居中删除链接两行布局 |
 | 列表行与设计稿不一致/重复页码 | 骨架样式与背景未统一；阅读器底部重复页码文本 | 卡片行补 `surface/border`；移除重复文本 |
 | SMB 打开较大漫画失败（约 700MB，实测 1200 页） | 原实现打开时用 `readRangesAt` 预读全部本地头（批量上限 4096），并为每页调用 `createStreams` 注册流（上限 1024），大归档超限失败且 SMB 往返过多 | 改为 `createComic` 注册 1 个 book 资源，页地址稳定为 `/c/<bookId>/<index>`；原生首次请求该页时懒读 30B 本地头计算/缓存 `dataOffset`，按需解压；移除按页流与批量头上限。JVM 单测覆盖 1100 页；700MB/1200 页归档在本地与 impacket SMB 实测打开并跳到第 1183 页成功（回归截图按用户要求未提交） |
+| 视频字幕文件名与视频名不严格对应时无法选择（用户自测） | 自动发现仅匹配 `<视频名>.<ext>` / `<视频名>.<语言>.<ext>`，字幕面板无手动入口 | 字幕面板新增"选择其他字幕…"；应用内选择器默认视频目录，支持子目录/上级与来源根边界，列出任意文件名支持格式字幕；选择后建流、标注"手动添加"并保持播放位置；详见 3.4 / C12 / C13 / E9 |
 
 ## 7. 复现步骤（摘要）
 
@@ -196,6 +200,7 @@ adb -s emulator-5554 shell am start -n com.xmediaviewer/.MainActivity
 | 大文件/高码率/长视频 | 播放验证使用 10s 的小体积视频与 54s 屏幕录制片段；未做大文件、4K、HDR、长时间连续播放压力/内存测试 | 流式分块与 Range 已按设计实现；建议用真实 NAS 大文件补充验证 |
 | 超大漫画（>700MB / 数千页 / >4GB Zip64） | 已覆盖 700MB、1200 页归档（含 700MB 填充偏移）在本地与 impacket SMB 上打开与跳页；未在真实大页数/多 GB 归档上长时间连续翻页，也未在真实品牌 NAS 上测；单页本地头损坏会延迟到该页请求时暴露 | 单本资源 + 懒解析本地头/按需解压；继续用真实大归档复测，必要时再加页级错误提示/缓存优化 |
 | 字幕类型细节 | 目视验证了 ASS 默认字幕与 GBK SRT 渲染、面板 7 轨切换/关闭；UTF-16/VTT/TTML 的转码与建流由 JVM/Jest 覆盖并出现在轨道列表，未逐条目视渲染效果；ASS 高级特效依赖 Media3 SSA 解析能力 | 如需逐格式确认可补充目视截图 |
+| 手动字幕会话保持与短暂切换 | 手动添加的字幕仅本次播放会话有效（重进恢复自动匹配）；首次手动添加会触发媒体源重新准备并恢复到原位置（短暂"正在切换字幕…"）；未做手动字幕选择持久化 | 设计为会话级以保持与选择模式一致；如需记住每个视频的字幕选择可另立需求（记录字幕路径并处理失效/权限） |
 | Zip64 与数据描述符 | 由 `zip.test.ts` 合成夹具覆盖解析；未在 UI 上实际打开 Zip64 大包（生成脚本仅生成标准 ZIP） | 用真实大 CBZ 补充验证 |
 | 漫画格式 | 仅 ZIP/CBZ；不支持 RAR/CBR、7z、文件夹图片序列、双页/切边（PRD 非目标/迭代） | 后续 OpenSpec change |
 | 凭据安全 | SMB 密码按 MVP 设计明文存 AsyncStorage 应用私有沙箱；未接 Keystore 加密 | 后续 `CredentialVault` 替换点已预留（docs/02） |
@@ -207,5 +212,5 @@ adb -s emulator-5554 shell am start -n com.xmediaviewer/.MainActivity
 ## 9. 结论与审核建议
 
 - 阶段 2 实现与阶段 3 自动化/端到端验证已完成，主链路（本地/SMB × 视频/漫画/字幕/设置/主题/权限）与异常链路均按预期工作，自动化检查全绿。
-- 证据：36 张模拟器截图（`docs/screenshots/`）、`XMVDecoder` / `onTextTracks` / SMB 错误日志、Jest 29 项与 Kotlin JVM 14 项测试、Debug/Release 构建（Release 独立包安装冒烟通过）、OpenSpec 校验；补充验证：700MB/1200 页 CBZ 本地与 SMB 打开及跳至第 1183 页通过（回归截图未入库，按用户要求）。
+- 证据：36 张模拟器截图（`docs/screenshots/`）、`XMVDecoder` / `onTextTracks` / SMB 错误日志、Jest 35 项与 Kotlin JVM 14 项测试、Debug/Release 构建（Release 独立包安装冒烟通过）、OpenSpec 校验；补充验证：700MB/1200 页 CBZ 本地与 SMB 打开及跳至第 1183 页通过，本地/SMB 手动字幕（当前目录、子目录、上级、GBK、位置保持）通过（以上回归截图按用户要求未入库）。
 - 请审核本报告与截图；审核通过后按流程执行 `openspec archive deliver-mvp` 并收尾（停止临时服务、清理 `/tmp` 测试环境已在本次交付前完成）。

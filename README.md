@@ -18,7 +18,7 @@
 | 文件浏览 | 目录优先 + 自然排序、目录/视频/漫画筛选、刷新与下拉刷新、隐藏文件/`__MACOSX` 过滤、空/错误/加载/无权限状态 |
 | 视频播放 | ExoPlayer（Media3 1.8，react-native-video 6.20.0）：流式 Range 播放、控制层、±10s、拖动、横竖屏、续播（>5s 且距结尾 >10s）、进度保存、错误重试 |
 | 解码方式 | 设置项 `自动 / 优先硬解 / 优先软解`，通过 `patch-package` 补丁透传到 Android `MediaCodecSelector`，`logcat -s XMVDecoder` 可查看候选顺序 |
-| 外挂字幕 | 同目录同名或带语言后缀（`srt/vtt/ass/ssa/ttml`）、自动转 UTF-8（BOM / 严格 UTF-8 / GB18030 / UTF-16）、播放器字幕面板（自动/关闭/指定轨道/未找到） |
+| 外挂字幕 | 自动匹配同目录同名或带语言后缀（`srt/vtt/ass/ssa/ttml`）、自动转 UTF-8（BOM / 严格 UTF-8 / GB18030 / UTF-16）、播放器字幕面板（自动/关闭/指定轨道/未找到）；支持"选择其他字幕…"手动选择任意文件名（默认视频目录，可浏览子目录/上级，受来源根路径约束）并保持播放位置 |
 | 漫画阅读 | CBZ/ZIP 中央目录解析（Zip64、stored/deflate、UTF-8 文件名、加密/坏包/空包拒绝）、单本流资源 + 页 URL 按需解析本地头/解压（支持 700MB+ 与数千页）、左右翻页/上下滚动、适应宽度/适应屏幕、点击区域、滑块跳页、续读（按页保存） |
 | 主题与设置 | 深色/浅色/跟随系统（默认跟随系统；播放器与阅读器始终黑色沉浸）；阅读默认偏好；清除最近记录 |
 | 持久化 | AsyncStorage JSON（键 `xmv/v1/connections`、`xmv/v1/recents`、`xmv/v1/settings`）；最近记录上限 50，去重按 URI |
@@ -106,7 +106,7 @@ python3 scripts/gen-fixtures.py --out /tmp/xmv-fixtures
 - **凭据存储**：SMB 账号密码按 MVP 设计以 JSON 存 AsyncStorage 应用私有目录（明文，仅本 App 沙箱），后续迭代 `CredentialVault`（Keystore/Keychain）。
 - **SMB 兼容性**：使用 smbj SMB2/3（不支持 SMB1）；E2E 用 impacket SMB2 服务实测，未逐一验证所有品牌 NAS 的方言/权限差异。
 - **解码偏好**：`优先硬解/优先软解` 通过候选排序 + 保留回退实现，不是强制禁用；实际生效取决于设备 MediaCodec，可用 `logcat -s XMVDecoder` 验证。
-- **字幕**：支持同目录外挂文本字幕（`srt/vtt/ass/ssa/ttml`），不支持内嵌字幕抽取、图形字幕（PGS/VobSub）、在线字幕下载；字幕样式用 Media3 默认。非 UTF-8 的 ZIP 文件名（旧 GBK 包）暂不支持。
+- **字幕**：支持外挂文本字幕（`srt/vtt/ass/ssa/ttml`）：同目录自动匹配 + 任意文件手动选择（可浏览目录，默认视频所在目录，受来源根路径约束）；手动添加与选择仅当前播放会话有效。不支持内嵌字幕抽取、图形字幕（PGS/VobSub）、在线字幕下载；字幕样式用 Media3 默认。非 UTF-8 的 ZIP 文件名（旧 GBK 包）暂不支持。
 - **漫画**：支持 ZIP/CBZ（stored/deflate，含 Zip64）；不支持 RAR/CBR、7z、文件夹图片序列、双页/切边。
 - **平台**：Android 实测（API 33 模拟器 320×640）；iOS 未适配。
 - **Release 签名**：使用模板 debug keystore，仅用于自测安装，不用于分发。

@@ -1,6 +1,9 @@
 import {strToU8, zipSync} from 'fflate';
 
-import {matchSubtitleCandidates} from '../src/domain/subtitles';
+import {
+  languageTagFromSubtitleName,
+  matchSubtitleCandidates,
+} from '../src/domain/subtitles';
 import {parseZipDirectory, type RangeReader} from '../src/domain/zip';
 
 function readerFor(buffer: Uint8Array): RangeReader {
@@ -65,6 +68,15 @@ describe('subtitle matching', () => {
   it('returns empty when the video stem has no matches', () => {
     expect(matchSubtitleCandidates('other.mp4', entries)).toEqual([]);
     expect(matchSubtitleCandidates('.mp4', entries)).toEqual([]);
+  });
+
+  it('infers recognized language tags from arbitrary manual subtitle names', () => {
+    expect(languageTagFromSubtitleName('中文字幕.srt')).toBeUndefined();
+    expect(languageTagFromSubtitleName('Some.Subtitle.zh.srt')).toBe('zh');
+    expect(languageTagFromSubtitleName('captions.zh-CN.ass')).toBe('zh-CN');
+    expect(languageTagFromSubtitleName('captions.eng.vtt')).toBe('eng');
+    expect(languageTagFromSubtitleName('movie.forced.ssa')).toBeUndefined();
+    expect(languageTagFromSubtitleName('plain.srt')).toBeUndefined();
   });
 });
 

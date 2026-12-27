@@ -11,7 +11,11 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {toAppError} from '../../domain/errors';
-import {parseLocationUri, stemName} from '../../domain/location';
+import {
+  parentLocalPath,
+  parseLocationUri,
+  stemName,
+} from '../../domain/location';
 import {formatTime} from '../../domain/mediaTypes';
 import type {RecentItem} from '../../domain/models';
 import {gateway} from '../../native/gateway';
@@ -144,13 +148,33 @@ export default function HomeScreen() {
     }
   };
 
-  const openRecent = (item: RecentItem) => {
+  const openRecent = async (item: RecentItem) => {
     try {
       const location = parseLocationUri(item.uri);
       let providerRef: ProviderRef;
       let sourceLabel = item.sourceLabel;
+      let rootPath: string;
       if (location.scheme === 'local') {
         providerRef = {scheme: 'local', path: location.path};
+        rootPath = parentLocalPath(location.path);
+        try {
+          const roots = await gateway.getLocalRoots();
+          const matchingRoot = roots.find(root => {
+            const rootPathValue =
+              root.path.length > 1 ? root.path.replace(/\/+$/, '') : root.path;
+            return (
+              location.path === rootPathValue ||
+              (rootPathValue === '/'
+                ? location.path.startsWith('/')
+                : location.path.startsWith(`${rootPathValue}/`))
+            );
+          });
+          if (matchingRoot) {
+            rootPath = matchingRoot.path;
+          }
+        } catch {
+          // Fall back to the video directory as the picker boundary.
+        }
       } else {
         const connection = useConnectionsStore
           .getState()
@@ -171,6 +195,7 @@ export default function HomeScreen() {
           path: location.path,
         };
         sourceLabel = connection.name;
+        rootPath = connection.rootPath;
       }
       if (item.kind === 'video') {
         nav.navigate('Player', {
@@ -178,6 +203,7 @@ export default function HomeScreen() {
           title: item.title,
           sourceLabel,
           uri: item.uri,
+          rootPath,
         });
       } else {
         nav.navigate('ComicReader', {
@@ -301,7 +327,9 @@ export default function HomeScreen() {
               <VideoCard
                 key={item.uri}
                 item={item}
-                onPress={() => openRecent(item)}
+                onPress={() => {
+                  void openRecent(item);
+                }}
               />
             ))}
           </>
@@ -319,7 +347,9 @@ export default function HomeScreen() {
               <ComicCard
                 key={item.uri}
                 item={item}
-                onPress={() => openRecent(item)}
+                onPress={() => {
+                  void openRecent(item);
+                }}
               />
             ))}
           </>

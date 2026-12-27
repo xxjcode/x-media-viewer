@@ -2,8 +2,10 @@ import {strToU8, zipSync} from 'fflate';
 
 import {gateway} from '../src/native/gateway';
 import {
+  createSubtitleTrack,
   discoverSubtitles,
   listDirectory,
+  listSubtitleDirectory,
   openComic,
 } from '../src/domain/services';
 
@@ -215,6 +217,9 @@ describe('discoverSubtitles', () => {
     expect(tracks[1].languageLabel).toBe('中文');
     expect(tracks[1].textTrackType).toBe('application/x-subrip');
     expect(tracks[0].textTrackType).toBe('text/vtt');
+    expect(tracks.map(track => track.origin)).toEqual(['auto', 'auto']);
+    expect(tracks[0].key).toBe('/v/movie.en.vtt');
+    expect(tracks[0].path).toBe('/v/movie.en.vtt');
     const requests = mocked.createStreams.mock.calls[0][0];
     expect(requests.map(request => request.textConversion)).toEqual([
       'auto-utf8',
@@ -250,5 +255,112 @@ describe('discoverSubtitles', () => {
     await expect(
       discoverSubtitles({scheme: 'local', path: '/v/movie.mp4'}, 'movie.mp4'),
     ).resolves.toEqual([]);
+  });
+});
+
+describe('manual subtitle selection', () => {
+  it('lists folders and all subtitle files regardless of video stem', async () => {
+    mocked.list.mockResolvedValue([
+      {name: 'movie.mp4', path: '/v/movie.mp4', isDirectory: false, size: 10, mtime: 0},
+      {name: 'readme.txt', path: '/v/readme.txt', isDirectory: false, size: 2, mtime: 0},
+      {name: '.hidden.srt', path: '/v/.hidden.srt', isDirectory: false, size: 2, mtime: 0},
+      {name: '中文字幕.srt', path: '/v/中文字幕.srt', isDirectory: false, size: 3, mtime: 0},
+      {name: 'extras', path: '/v/extras', isDirectory: true, size: 0, mtime: 0},
+      {name: 'captions', path: '/v/captions', isDirectory: true, size: 0, mtime: 0},
+      {name: 'movie.en.vtt', path: '/v/movie.en.vtt', isDirectory: false, size: 3, mtime: 0},
+    ]);
+    const entries = await listSubtitleDirectory({
+      scheme: 'local',
+      path: '/v',
+    });
+    expect(entries.map(entry => entry.name)).toEqual([
+      'captions',
+      'extras',
+      'movie.en.vtt',
+      '中文字幕.srt',
+    ]);
+    expect(
+      entries.every(entry => entry.isDirectory || entry.kind === 'subtitle'),
+    ).toBe(true);
+  });
+
+  it('propagates directory listing failures for manual picker', async () => {
+    mocked.list.mockRejectedValue({code: 'SMB_UNREACHABLE'});
+    await expect(
+      listSubtitleDirectory({
+        scheme: 'local',
+        path: '/v',
+      }),
+    ).rejects.toMatchObject({code: 'SMB_UNREACHABLE'});
+  });
+
+  it('creates a manual track for an arbitrary local subtitle name', async () => {
+    mocked.createStreams.mockResolvedValueOnce([
+      {id: 'sub-9', url: 'http://127.0.0.1:9999/s/sub-9/x.srt', size: 8},
+    ]);
+    const fileRef = {scheme: 'local' as const, path: '/v/中文字幕.srt'};
+    const track = await createSubtitleTrack(fileRef, '中文字幕.srt');
+    expect(track).toMatchObject({
+      key: '/v/中文字幕.srt',
+      name: '中文字幕.srt',
+      path: '/v/中文字幕.srt',
+      origin: 'manual',
+      format: 'SRT',
+      textTrackType: 'application/x-subrip',
+      streamId: 'sub-9',
+      url: 'http://127.0.0.1:9999/s/sub-9/x.srt',
+    });
+    expect(track.languageLabel).toBeUndefined();
+    expect(mocked.createStreams.mock.calls[0][0]).toEqual([
+      {
+        source: fileRef,
+        mime: 'application/x-subrip',
+        name: '中文字幕.srt',
+        textConversion: 'auto-utf8',
+      },
+    ]);
+  });
+
+  it('infers language suffix and builds SMB file refs', async () => {
+    mocked.createStreams.mockResolvedValueOnce([
+      {id: 'sub-10', url: 'http://127.0.0.1:9999/s/sub-10/sub.zh.srt', size: 8},
+    ]);
+    const fileRef = {
+      scheme: 'smb' as const,
+      connectionId: 'c1',
+      host: 'nas',
+      port: 445,
+      username: 'u',
+      password: 'p',
+      anonymous: false,
+      share: 'media',
+      path: 'Movies/Subs/sub.zh.srt',
+    };
+    const track = await createSubtitleTrack(fileRef, 'sub.zh.srt');
+    expect(track).toMatchObject({
+      key: 'smb:media:Movies/Subs/sub.zh.srt',
+      path: 'Movies/Subs/sub.zh.srt',
+      languageTag: 'zh',
+      languageLabel: '中文',
+      origin: 'manual',
+    });
+    expect(mocked.createStreams.mock.calls[0][0][0].source).toEqual(fileRef);
+  });
+
+  it('rejects unsupported extensions and stream creation failures', async () => {
+    await expect(
+      createSubtitleTrack({scheme: 'local', path: '/v/note.txt'}, 'note.txt'),
+    ).rejects.toMatchObject({code: 'INVALID_ARGUMENT'});
+    expect(mocked.createStreams).not.toHaveBeenCalled();
+
+    mocked.createStreams.mockRejectedValueOnce({code: 'SMB_UNREACHABLE'});
+    await expect(
+      createSubtitleTrack({scheme: 'local', path: '/v/bad.srt'}, 'bad.srt'),
+    ).rejects.toMatchObject({code: 'SMB_UNREACHABLE'});
+
+    mocked.createStreams.mockResolvedValueOnce([]);
+    await expect(
+      createSubtitleTrack({scheme: 'local', path: '/v/empty.srt'}, 'empty.srt'),
+    ).rejects.toMatchObject({code: 'STREAM_FAILED'});
   });
 });

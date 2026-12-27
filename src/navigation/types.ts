@@ -18,6 +18,7 @@ export type RootStackParamList = {
     title: string;
     sourceLabel: string;
     uri: string;
+    rootPath: string;
   };
   ComicReader: {
     providerRef: ProviderRef;

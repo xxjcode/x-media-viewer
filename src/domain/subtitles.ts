@@ -1,5 +1,9 @@
 import {extName, naturalCompare, stemName} from './location';
-import {languageLabel, subtitleInfo} from './mediaTypes';
+import {
+  isKnownLanguageTag,
+  languageLabel,
+  subtitleInfo,
+} from './mediaTypes';
 
 export interface SubtitleCandidate {
   name: string;
@@ -60,4 +64,20 @@ export function matchSubtitleCandidates(
   }
   result.sort((a, b) => naturalCompare(a.name, b.name));
   return result;
+}
+
+/**
+ * Best-effort language tag for manually selected subtitles whose name does not
+ * follow the video stem. Only recognized trailing tags are returned.
+ */
+export function languageTagFromSubtitleName(
+  fileName: string,
+): string | undefined {
+  const stem = stemName(fileName);
+  const index = stem.lastIndexOf('.');
+  if (index <= 0) {
+    return undefined;
+  }
+  const tag = stem.slice(index + 1);
+  return isKnownLanguageTag(tag) ? tag : undefined;
 }

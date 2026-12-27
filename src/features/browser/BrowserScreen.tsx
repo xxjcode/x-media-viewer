@@ -305,6 +305,7 @@ export default function BrowserScreen() {
         title: entry.name,
         sourceLabel,
         uri,
+        rootPath: source.rootPath,
       });
       return;
     }
