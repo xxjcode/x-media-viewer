@@ -79,3 +79,6 @@ yarn-error.log
 
 # Archify working candidates and receipts
 .archify/
+
+# Local-only environment change log (not published)
+docs/05-env-changes.md

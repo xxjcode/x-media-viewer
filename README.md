@@ -6,7 +6,7 @@
 - 架构设计：[`docs/02-architecture.md`](docs/02-architecture.md)、交互式架构图 [`docs/design/architecture.html`](docs/design/architecture.html)
 - UI 规范与视觉稿：[`docs/03-ui-design.md`](docs/03-ui-design.md)、[`docs/design/ui-mockup.html`](docs/design/ui-mockup.html)
 - 验证报告：[`docs/04-test-report.md`](docs/04-test-report.md)；截图：[`docs/screenshots/`](docs/screenshots/)
-- 流程与环境变更：[`docs/00-process.md`](docs/00-process.md)、[`docs/05-env-changes.md`](docs/05-env-changes.md)
+- 开发流程：[`docs/00-process.md`](docs/00-process.md)；系统环境变更记录为本地文件 `docs/05-env-changes.md`（已加入 `.gitignore`，不入库）
 - 需求池（未排期/未实现）：[`docs/06-requirement-pool.md`](docs/06-requirement-pool.md)
 
 ## 功能范围（MVP）
