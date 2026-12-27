@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XMediaViewer · UI 设计稿（MVP）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  @font-face { font-family: "XMV Sans"; src: url("fonts/noto-sans-sc-subset.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+  :root {
+    --bg: #0A0C11;
+    --surface: #12161F;
+    --surface-alt: #1A2030;
+    --border: #252E40;
+    --text: #F3F6FC;
+    --text-secondary: #9AA6BC;
+    --text-muted: #64708A;
+    --primary: #4F8DFF;
+    --primary-pressed: #3B74E0;
+    --violet: #9B7BFF;
+    --teal: #2DD4BF;
+    --success: #34D399;
+    --warning: #FBBF24;
+    --danger: #F87171;
+    --overlay: rgba(6, 8, 12, 0.72);
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    background: radial-gradient(1200px 700px at 15% -10%, #111a2c 0%, #06080d 55%, #04060a 100%);
+    color: var(--text);
+    font-family: "XMV Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 40px 32px 90px;
+    line-height: 1.45;
+  }
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .page-head { max-width: 1460px; margin: 0 auto 22px; }
+  .page-head .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; letter-spacing: .3px; }
+  .page-head .mark { width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(135deg, #4F8DFF, #9B7BFF); color: #08101f; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 900; }
+  .page-head .tag { font-size: 11px; font-weight: 700; color: var(--primary); border: 1px solid rgba(79,141,255,.35); background: rgba(79,141,255,.10); border-radius: 99px; padding: 3px 10px; letter-spacing: .4px; }
+  .page-head p.lead { margin-top: 12px; color: var(--text-secondary); font-size: 13.5px; max-width: 960px; }
+  .page-head .guide { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .guide .chip { font-size: 11.5px; color: var(--text-secondary); background: rgba(255,255,255,.035); border: 1px solid var(--border); border-radius: 99px; padding: 5px 11px; }
+  .guide .chip b { color: var(--text); font-weight: 600; }
+  .toc { max-width: 1460px; margin: 0 auto 26px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .toc a { color: var(--text-secondary); text-decoration: none; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border); background: rgba(255,255,255,.025); }
+  .toc a:hover { color: var(--text); border-color: rgba(79,141,255,.5); }
+  main { max-width: 1460px; margin: 0 auto; }
+  section { margin-bottom: 44px; }
+  section > h2 { font-size: 16px; font-weight: 800; letter-spacing: .4px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  section > h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: linear-gradient(180deg, #4F8DFF, #9B7BFF); }
+  section > .sec-desc { color: var(--text-muted); font-size: 12px; margin: 0 0 18px 12px; }
+  .devices { display: flex; flex-wrap: wrap; gap: 36px 30px; align-items: flex-start; }
+  figure.device { width: 320px; flex: none; }
+  figure.device.wide { width: 640px; }
+  figure.device figcaption { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 10px; }
+  figure.device figcaption .num { min-width: 24px; height: 20px; padding: 0 6px; border-radius: 6px; background: rgba(79,141,255,.14); color: #8ab4ff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
+  figure.device .note { margin-top: 9px; color: var(--text-muted); font-size: 11.5px; line-height: 1.55; }
+  .phone { width: 320px; height: 640px; border-radius: 30px; background: var(--bg); border: 1px solid #202a3c; box-shadow: 0 26px 60px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.02); overflow: hidden; position: relative; display: flex; flex-direction: column; flex: none; }
+  .phone.landscape { width: 640px; height: 320px; border-radius: 24px; }
+  .phone.dark { background: #05070a; }
+  /* icons */
+  .icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg text { font-family: "XMV Sans", "PingFang SC", "Noto Sans SC", sans-serif; }
+  .icon.s16 { width: 16px; height: 16px; }
+  .icon.s18 { width: 18px; height: 18px; }
+  .icon.s20 { width: 20px; height: 20px; }
+  .icon.s28 { width: 28px; height: 28px; }
+  .icon.s34 { width: 34px; height: 34px; }
+  /* status bar */
+  .statusbar { height: 26px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 11px; font-weight: 700; color: var(--text); opacity: .92; letter-spacing: .2px; }
+  .sb-right { display: flex; align-items: center; gap: 5px; }
+  .sb-signal { display: flex; gap: 2px; align-items: flex-end; height: 10px; }
+  .sb-signal i { display: block; width: 3px; background: currentColor; border-radius: 1px; }
+  .sb-signal i:nth-child(1) { height: 4px; } .sb-signal i:nth-child(2) { height: 6px; } .sb-signal i:nth-child(3) { height: 8px; } .sb-signal i:nth-child(4) { height: 10px; }
+  .sb-battery { width: 20px; height: 10px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; margin-left: 2px; }
+  .sb-battery::before { content: ""; position: absolute; inset: 1.5px; right: 4px; background: currentColor; border-radius: 1px; }
+  .sb-battery::after { content: ""; position: absolute; right: -3.5px; top: 2px; width: 2px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
+  /* screen basics */
+  .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .hero { flex: none; padding: 6px 16px 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .hero h1 { font-size: 23px; font-weight: 800; letter-spacing: .2px; }
+  .hero p { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .logo { width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, #4F8DFF, #9B7BFF); display: flex; align-items: center; justify-content: center; font-weight: 900; color: #08101f; font-size: 18px; flex: none; }
+  .pad { padding: 0 16px; }
+  .scroll { flex: 1; min-height: 0; overflow: hidden; padding: 0 16px 8px; }
+  .stack > * + * { margin-top: 10px; }
+  .sec-title { display: flex; justify-content: space-between; align-items: center; margin: 11px 0 7px; font-size: 13px; font-weight: 700; letter-spacing: .2px; }
+  .sec-title span { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+  .tabbar { height: 58px; flex: none; display: flex; border-top: 1px solid var(--border); background: #0c1017; padding-bottom: 3px; }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: var(--text-muted); letter-spacing: .3px; }
+  .tab .icon { width: 22px; height: 22px; }
+  .tab.active { color: var(--primary); }
+  .appbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 12px 8px; }
+  .appbar .titles { flex: 1; min-width: 0; }
+  .appbar .titles h2 { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .appbar .titles p { font-size: 11px; color: var(--text-secondary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .appbar .titles small { display: block; font-size: 10.5px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .iconbtn { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text); flex: none; border: 1px solid transparent; }
+  .iconbtn.solid { background: var(--surface); border-color: var(--border); }
+  .iconbtn.primary { background: rgba(79,141,255,.15); color: var(--primary); border-color: rgba(79,141,255,.2); }
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 13.5px; font-weight: 700; letter-spacing: .2px; flex: none; }
+  .btn.primary { background: var(--primary); color: #fff; box-shadow: 0 8px 20px rgba(79,141,255,.22); }
+  .btn.secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+  .btn.ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+  .btn.danger { background: rgba(248,113,113,.10); color: #fca5a5; border: 1px solid rgba(248,113,113,.28); }
+  .btn.sm { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 10px; }
+  .btn.block { width: 100%; }
+  /* cards & rows */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+  .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .q { border-radius: 16px; padding: 10px 12px 10px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; min-height: 80px; }
+  .q.blue { background: linear-gradient(150deg, rgba(79,141,255,.20), rgba(79,141,255,.04)); border-color: rgba(79,141,255,.28); }
+  .q.teal { background: linear-gradient(150deg, rgba(45,212,191,.17), rgba(45,212,191,.035)); border-color: rgba(45,212,191,.24); }
+  .q .qic { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
+  .q.blue .qic { background: rgba(79,141,255,.22); color: #9dc0ff; }
+  .q.teal .qic { background: rgba(45,212,191,.17); color: #6ee7d6; }
+  .q b { font-size: 13px; font-weight: 700; }
+  .q small { font-size: 10.5px; color: var(--text-secondary); }
+  .vcard { display: flex; gap: 11px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 8px 11px; }
+  .vthumb { width: 78px; height: 46px; border-radius: 10px; flex: none; position: relative; overflow: hidden; }
+  .vthumb.a { background: linear-gradient(135deg, #14336b, #4b2a86 55%, #c26a3d); }
+  .vthumb.b { background: linear-gradient(135deg, #0e3b3a, #1f5f60 50%, #b78a2e); }
+  .vthumb .badge-play { position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; border-radius: 50%; background: rgba(5,8,14,.55); display: flex; align-items: center; justify-content: center; color: #fff; }
+  .vcard .meta { flex: 1; min-width: 0; }
+  .vcard .meta b { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vcard .meta small { display: block; font-size: 10.5px; color: var(--text-secondary); margin: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ccard { display: flex; gap: 11px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 9px 11px; }
+  .ccover { width: 42px; height: 56px; border-radius: 8px; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .5px; text-align: center; line-height: 1.25; }
+  .ccover.c1 { background: linear-gradient(160deg, #1d2f6b, #6c3aa6 60%, #f08a4b); }
+  .ccover.c2 { background: linear-gradient(160deg, #113c3b, #2c6e63 55%, #e0b25a); }
+  .ccard .meta { flex: 1; min-width: 0; }
+  .ccard .meta b { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ccard .meta small { display: block; font-size: 10.5px; color: var(--text-secondary); margin: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress { height: 4px; border-radius: 2px; background: #222b3c; overflow: hidden; }
+  .progress i { display: block; height: 100%; border-radius: 2px; background: var(--primary); }
+  .progress.violet i { background: var(--violet); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 99px; white-space: nowrap; letter-spacing: .2px; }
+  .badge.blue { background: rgba(79,141,255,.14); color: #9dc0ff; }
+  .badge.violet { background: rgba(155,123,255,.14); color: #c4b0ff; }
+  .badge.teal { background: rgba(45,212,191,.12); color: #6ee7d6; }
+  .badge.success { background: rgba(52,211,153,.12); color: #6ee7b7; }
+  .badge.warning { background: rgba(251,191,36,.13); color: #fcd34d; }
+  .badge.danger { background: rgba(248,113,113,.13); color: #fca5a5; }
+  .badge.muted { background: rgba(154,166,188,.10); color: var(--text-secondary); }
+  /* list rows */
+  .list { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-bottom: 1px solid var(--border); min-height: 56px; }
+  .row:last-child { border-bottom: none; }
+  .row .ico { width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .ico.blue { background: rgba(79,141,255,.13); color: #8ab4ff; }
+  .ico.violet { background: rgba(155,123,255,.14); color: #c4b0ff; }
+  .ico.teal { background: rgba(45,212,191,.12); color: #6ee7d6; }
+  .ico.muted { background: rgba(154,166,188,.10); color: var(--text-secondary); }
+  .ico.warn { background: rgba(251,191,36,.12); color: #fcd34d; }
+  .ico.danger { background: rgba(248,113,113,.12); color: #fca5a5; }
+  .row .meta { flex: 1; min-width: 0; }
+  .row .meta b { display: block; font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta small { display: block; font-size: 10.5px; color: var(--text-secondary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .tail { color: var(--text-muted); font-size: 10.5px; flex: none; display: flex; align-items: center; gap: 6px; }
+  .row.dim .meta b { color: var(--text-secondary); }
+  .group-label { font-size: 10.5px; font-weight: 700; color: var(--text-muted); letter-spacing: .8px; margin: 10px 4px 6px; text-transform: uppercase; }
+  /* segmented */
+  .seg { display: flex; background: #0e121a; border: 1px solid var(--border); border-radius: 12px; padding: 3px; gap: 2px; }
+  .seg span { flex: 1; text-align: center; font-size: 11.5px; font-weight: 650; color: var(--text-secondary); padding: 7px 6px; border-radius: 9px; white-space: nowrap; }
+  .seg span.on { background: var(--surface-alt); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset; }
+  /* form */
+  .field { display: block; }
+  .field .lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; font-weight: 650; color: var(--text-secondary); margin-bottom: 4px; }
+  .field .lbl em { font-style: normal; font-weight: 500; color: var(--text-muted); font-size: 10.5px; }
+  .input { height: 38px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-size: 13px; color: var(--text); }
+  .input.ph { color: var(--text-muted); }
+  .input.focus { border-color: rgba(79,141,255,.7); box-shadow: 0 0 0 3px rgba(79,141,255,.12); }
+  .input.err { border-color: rgba(248,113,113,.65); }
+  .input .trail { color: var(--text-muted); display: flex; align-items: center; }
+  .hint { font-size: 10.5px; color: var(--text-muted); margin-top: 3px; }
+  .hint.err { color: #fca5a5; }
+  .two { display: grid; grid-template-columns: 96px 1fr; gap: 9px; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0; }
+  .toggle-row .tt b { display: block; font-size: 12.5px; font-weight: 650; }
+  .toggle-row .tt small { display: block; font-size: 10.5px; color: var(--text-secondary); margin-top: 1px; }
+  .switch { width: 42px; height: 24px; border-radius: 99px; background: #1d2535; border: 1px solid var(--border); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #8fa0bb; }
+  .switch.on { background: rgba(79,141,255,.9); border-color: transparent; }
+  .switch.on::after { left: 20px; background: #fff; }
+  /* banners / states */
+  .banner { display: flex; align-items: flex-start; gap: 9px; border-radius: 12px; padding: 7px 10px; font-size: 11.5px; line-height: 1.45; border: 1px solid transparent; }
+  .banner b { display: block; font-size: 12px; font-weight: 700; }
+  .banner.success { background: rgba(52,211,153,.10); border-color: rgba(52,211,153,.26); color: #a7f3d0; }
+  .banner.danger { background: rgba(248,113,113,.10); border-color: rgba(248,113,113,.28); color: #fecaca; }
+  .banner.warning { background: rgba(251,191,36,.09); border-color: rgba(251,191,36,.24); color: #fde68a; }
+  .banner.info { background: rgba(79,141,255,.10); border-color: rgba(79,141,255,.24); color: #bfdbfe; }
+  .banner .icon { margin-top: 1px; }
+  .banner .b-body { flex: 1; min-width: 0; }
+  .banner small { display: block; color: inherit; opacity: .82; font-size: 10.5px; margin-top: 2px; }
+  .empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 18px; gap: 8px; }
+  .empty .art { width: 64px; height: 64px; border-radius: 20px; background: rgba(79,141,255,.10); border: 1px solid rgba(79,141,255,.22); color: #8ab4ff; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+  .empty h3 { font-size: 15px; font-weight: 700; }
+  .empty p { font-size: 11.5px; color: var(--text-secondary); line-height: 1.6; max-width: 230px; }
+  .center-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 26px; gap: 10px; }
+  .center-state .halo { width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(248,113,113,.10); color: #fca5a5; border: 1px solid rgba(248,113,113,.22); }
+  .center-state .halo.blue { background: rgba(79,141,255,.10); color: #8ab4ff; border-color: rgba(79,141,255,.22); }
+  .center-state .halo.muted { background: rgba(154,166,188,.08); color: var(--text-secondary); border-color: var(--border); }
+  .center-state h3 { font-size: 15.5px; font-weight: 700; }
+  .center-state p { font-size: 11.5px; color: var(--text-secondary); line-height: 1.65; max-width: 232px; }
+  .center-state .actions { display: flex; gap: 9px; margin-top: 6px; }
+  .skeleton { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #1a2231, #222d40, #1a2231); background-size: 200% 100%; }
+  /* spinner */
+  .spinner { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid rgba(79,141,255,.2); border-top-color: var(--primary); }
+  .spinner.sm { width: 16px; height: 16px; border-width: 2px; }
+  /* sliders */
+  .slider { position: relative; height: 22px; display: flex; align-items: center; flex: 1; min-width: 0; }
+  .slider .track { position: relative; width: 100%; height: 4px; border-radius: 2px; background: rgba(255,255,255,.20); overflow: visible; }
+  .slider .buffer { position: absolute; left: 0; top: 0; height: 100%; border-radius: 2px; background: rgba(255,255,255,.26); }
+  .slider .fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 2px; background: var(--primary); }
+  .slider .fill.violet { background: var(--violet); }
+  .slider .thumb { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(79,141,255,.25); transform: translate(-50%, -50%); }
+  .slider .thumb.violet { box-shadow: 0 0 0 3px rgba(155,123,255,.25); }
+  /* reader page art */
+  .comic-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #050608; }
+  .comic-page { width: 100%; height: 100%; display: block; }
+  .overlay-top { position: absolute; top: 0; left: 0; right: 0; padding: 4px 8px 22px; background: linear-gradient(180deg, rgba(4,6,10,.88), rgba(4,6,10,.45) 60%, transparent); display: flex; align-items: center; gap: 6px; }
+  .overlay-bottom { position: absolute; bottom: 0; left: 0; right: 0; padding: 26px 12px 12px; background: linear-gradient(0deg, rgba(4,6,10,.9), rgba(4,6,10,.42) 65%, transparent); }
+  .overlay-bar .titles { flex: 1; min-width: 0; }
+  .overlay-bar .titles b { display: block; font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .overlay-bar .titles small { display: block; font-size: 10.5px; color: rgba(255,255,255,.72); margin-top: 1px; }
+  .reader-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 650; color: #fff; background: rgba(10,13,20,.72); border: 1px solid rgba(255,255,255,.14); border-radius: 99px; padding: 5px 10px; backdrop-filter: blur(6px); }
+  .reader-bottom-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .reader-ctrls { display: flex; align-items: center; gap: 6px; }
+  .ctrl-pill { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 99px; background: rgba(10,13,20,.68); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: 11px; font-weight: 650; }
+  .ctrl-pill.on { background: rgba(155,123,255,.22); border-color: rgba(155,123,255,.5); color: #ddd0ff; }
+  /* player */
+  .player { position: relative; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  .player .art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .player .shade-top { position: absolute; top: 0; left: 0; right: 0; height: 86px; background: linear-gradient(180deg, rgba(0,0,0,.72), transparent); display: flex; align-items: center; gap: 8px; padding: 10px 14px 0; }
+  .player .shade-top .titles { flex: 1; min-width: 0; }
+  .player .shade-top .titles b { display: block; font-size: 13px; color: #fff; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player .shade-top .titles small { display: block; font-size: 10.5px; color: rgba(255,255,255,.7); margin-top: 2px; }
+  .player .pbtn { width: 40px; height: 40px; border-radius: 50%; background: rgba(8,10,15,.55); border: 1px solid rgba(255,255,255,.14); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+  .player .center-ctrls { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 34px; }
+  .player .pbtn.big { width: 60px; height: 60px; background: rgba(79,141,255,.92); border-color: transparent; box-shadow: 0 10px 26px rgba(0,0,0,.4); }
+  .player .shade-bottom { position: absolute; bottom: 0; left: 0; right: 0; padding: 30px 16px 12px; background: linear-gradient(0deg, rgba(0,0,0,.82), transparent); display: flex; align-items: center; gap: 10px; }
+  .player .time { font-size: 11px; font-weight: 650; color: #fff; font-variant-numeric: tabular-nums; flex: none; }
+  .player .toast { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); font-size: 10.5px; color: #fff; background: rgba(8,10,15,.72); border: 1px solid rgba(255,255,255,.14); padding: 5px 11px; border-radius: 99px; white-space: nowrap; }
+  .pcontrols-portrait { padding: 12px 16px 0; display: flex; flex-direction: column; gap: 10px; }
+  .pcontrols-portrait .row-time { display: flex; align-items: center; gap: 10px; }
+  .pcontrols-portrait .center-btns { display: flex; align-items: center; justify-content: center; gap: 26px; margin-top: 6px; }
+  .pcontrols-portrait .sbtn { width: 44px; height: 44px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); color: var(--text); display: flex; align-items: center; justify-content: center; }
+  .pcontrols-portrait .sbtn.main { width: 58px; height: 58px; background: var(--primary); border-color: transparent; color: #fff; box-shadow: 0 10px 24px rgba(79,141,255,.25); }
+  .pvideo { margin: 6px 0 0; width: 100%; height: 176px; background: #000; position: relative; flex: none; overflow: hidden; }
+  /* form page bottom */
+  .form-foot { flex: none; padding: 10px 16px 12px; border-top: 1px solid var(--border); background: rgba(10,12,17,.92); display: flex; flex-direction: row; gap: 8px; }
+  .form-foot .btn { flex: 1; }
+  .form-foot .btn.primary { flex: 1.15; }
+  .form-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 6px; }
+  .form-body > * + * { margin-top: 8px; }
+  /* misc */
+  .divider { height: 1px; background: var(--border); margin: 12px 0; }
+  .footnote { max-width: 1460px; margin: 36px auto 0; padding-top: 18px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 12px; line-height: 1.7; }
+  .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--text-secondary); background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+</style>
+</head>
+<body>
+
+<!-- ============ icon sprite ============ -->
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.2 12 3.5l9 7.7"/><path d="M5.5 9.8V20h13V9.8"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.6l2 2.2h7.4A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h7M15 18h5"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-back10" viewBox="0 0 24 24"><path d="M11.5 5a7.5 7.5 0 1 1-7.2 5.5"/><path d="M3.5 4.5v5h5"/><text x="12" y="15" text-anchor="middle" font-size="6.5" font-weight="700" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">10</text></symbol>
+  <symbol id="i-fwd10" viewBox="0 0 24 24"><path d="M12.5 5a7.5 7.5 0 1 0 7.2 5.5"/><path d="M20.5 4.5v5h-5"/><text x="12" y="15" text-anchor="middle" font-size="6.5" font-weight="700" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">10</text></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5-4-4L4 16v4z"/><path d="M13 6.5l4 4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 10h4M3 15h4M17 10h4M17 15h4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-1v13c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1z"/><path d="M12 6v13"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="M4 17l5-5 4 4 3-3 4 4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2.5h8l4 4V21.5H6z"/><path d="M14 2.5v4h4M9.5 12h5M9.5 16h5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 22 20.5H2z"/><path d="M12 9.5V14M12 17.2h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="7.5" y="2.5" width="9" height="19" rx="2"/><path d="M2 9a10 10 0 0 1 4-5.5M2 5v4h4"/><path d="M22 15a10 10 0 0 1-4 5.5M22 19v-4h-4"/></symbol>
+  <symbol id="i-pages" viewBox="0 0 24 24"><rect x="3" y="5" width="7.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="7.5" height="14" rx="1.2"/></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="7.5" rx="1.2"/><rect x="5" y="13.5" width="14" height="7.5" rx="1.2"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 8l-2 2 2 2M16 8l2 2-2 2M8 16l-2-2 2-2M16 16l2-2-2-2"/></symbol>
+  <symbol id="i-width" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.5 9.5a12.5 12.5 0 0 1 17 0M6.5 13a8 8 0 0 1 11 0M9.7 16.4a3.6 3.6 0 0 1 4.6 0"/><path d="M12 19.5h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.7h.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.8-6.5 9.5-6.5S21.5 12 21.5 12s-3.8 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<header class="page-head">
+  <div class="brand"><span class="mark">X</span> XMediaViewer · UI 设计稿 <span class="tag">MVP · 静态视觉稿</span></div>
+  <p class="lead">按 <span class="kbd">docs/03-ui-design.md</span> 的视觉规范与页面定义制作，基准机型 320×640（与验收模拟器一致）。深色影音主题；所有可点区域 ≥ 44dp；状态栏为 Android 示意。本稿为设计评审用静态稿，交互细节与状态流转以规范文档为准，实现时复用同一套 token 与组件。</p>
+  <div class="guide">
+    <span class="chip"><b>底色</b> #0A0C11</span>
+    <span class="chip"><b>卡片</b> #12161F</span>
+    <span class="chip"><b>主色</b> #4F8DFF</span>
+    <span class="chip"><b>漫画</b> #9B7BFF</span>
+    <span class="chip"><b>SMB</b> #2DD4BF</span>
+    <span class="chip"><b>危险</b> #F87171</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#home">首页</a>
+  <a href="#sources">来源</a>
+  <a href="#smb">SMB 连接</a>
+  <a href="#browser">文件浏览</a>
+  <a href="#settings">设置</a>
+  <a href="#player">视频播放</a>
+  <a href="#reader">漫画阅读</a>
+  <a href="#states">空 / 错 / 加载状态</a>
+</nav>
+
+<main>
+
+<!-- ===================== 首页 ===================== -->
+<section id="home">
+  <h2>首页</h2>
+  <p class="sec-desc">快捷入口固定展示；有记录时按“继续观看 / 最近漫画”分组，按更新时间倒序；无记录显示引导空态。</p>
+  <div class="devices">
+
+    <!-- 01 首页（有记录） -->
+    <figure class="device">
+      <figcaption><span class="num">01</span> 首页 · 有最近记录</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="hero">
+            <div><h1>媒体</h1><p>本地与 NAS，一处观看</p></div>
+            <div class="logo">X</div>
+          </div>
+          <div class="scroll">
+            <div class="quick">
+              <div class="q blue"><span class="qic"><svg class="icon s20"><use href="#i-folder"/></svg></span><b>本地文件</b><small>设备存储</small></div>
+              <div class="q teal"><span class="qic"><svg class="icon s20"><use href="#i-server"/></svg></span><b>添加 NAS</b><small>SMB 共享</small></div>
+            </div>
+            <div class="sec-title">继续观看 <span>2 项</span></div>
+            <div class="stack">
+              <div class="vcard">
+                <div class="vthumb a"><span class="badge-play"><svg class="icon s16"><use href="#i-play"/></svg></span></div>
+                <div class="meta">
+                  <b>Big_Buck_Bunny_360_10s</b>
+                  <small>本机存储 · 已观看 00:42 / 02:10</small>
+                  <div class="progress"><i style="width:32%"></i></div>
+                </div>
+              </div>
+              <div class="vcard">
+                <div class="vthumb b"><span class="badge-play"><svg class="icon s16"><use href="#i-play"/></svg></span></div>
+                <div class="meta">
+                  <b>Sintel 预告片</b>
+                  <small>家里的 NAS / movies · 已观看 00:18 / 01:30</small>
+                  <div class="progress"><i style="width:20%"></i></div>
+                </div>
+              </div>
+            </div>
+            <div class="sec-title">最近漫画 <span>2 项</span></div>
+            <div class="stack">
+              <div class="ccard">
+                <div class="ccover c1">星海<br>旅人</div>
+                <div class="meta">
+                  <b>星海旅人 · 第 1 话</b>
+                  <small>本机存储 · 第 3 / 12 页</small>
+                  <div class="progress violet"><i style="width:25%"></i></div>
+                </div>
+              </div>
+              <div class="ccard">
+                <div class="ccover c2">巷口<br>的猫</div>
+                <div class="meta">
+                  <b>巷口的猫</b>
+                  <small>家里的 NAS / comics · 第 8 / 24 页</small>
+                  <div class="progress violet"><i style="width:33%"></i></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <nav class="tabbar">
+            <div class="tab active"><svg class="icon"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-server"/></svg><span>来源</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-settings"/></svg><span>设置</span></div>
+          </nav>
+        </div>
+      </div>
+      <p class="note">点击卡片：解析位置 URI → 校验 SMB 连接是否存在 → 进入播放器/阅读器并恢复上次进度；进度条同时作为“看了多少”的快速识别。</p>
+    </figure>
+
+    <!-- 02 首页（空） -->
+    <figure class="device">
+      <figcaption><span class="num">02</span> 首页 · 首次启动空状态</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="hero">
+            <div><h1>媒体</h1><p>本地与 NAS，一处观看</p></div>
+            <div class="logo">X</div>
+          </div>
+          <div class="scroll">
+            <div class="quick">
+              <div class="q blue"><span class="qic"><svg class="icon s20"><use href="#i-folder"/></svg></span><b>本地文件</b><small>设备存储</small></div>
+              <div class="q teal"><span class="qic"><svg class="icon s20"><use href="#i-server"/></svg></span><b>添加 NAS</b><small>SMB 共享</small></div>
+            </div>
+            <div class="card empty" style="margin-top:26px;padding:30px 18px;">
+              <span class="art"><svg class="icon s34"><use href="#i-film"/></svg></span>
+              <h3>还没有媒体记录</h3>
+              <p>从本地或 NAS 选择视频与漫画，开始观看后会在这里记住进度。</p>
+              <div style="display:flex;flex-direction:column;gap:8px;width:100%;margin-top:10px;">
+                <span class="btn primary block">浏览本地文件</span>
+                <span class="btn secondary block">添加 NAS 连接</span>
+              </div>
+            </div>
+          </div>
+          <nav class="tabbar">
+            <div class="tab active"><svg class="icon"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-server"/></svg><span>来源</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-settings"/></svg><span>设置</span></div>
+          </nav>
+        </div>
+      </div>
+      <p class="note">空态给出行动指引（与上方快捷入口呼应，不重复造第三种入口）；有记录后此卡片消失，改为“继续观看 / 最近漫画”分组。</p>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ===================== 来源 & 设置 ===================== -->
+<section id="sources">
+  <h2>来源与设置</h2>
+  <p class="sec-desc">来源页集中管理本机入口与多个 SMB 连接；设置页负责权限、阅读默认值与数据清理。</p>
+  <div class="devices">
+
+    <!-- 03 来源 -->
+    <figure class="device">
+      <figcaption><span class="num">03</span> 来源 · 本地 + 多个 NAS 连接</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="hero">
+            <div><h1>来源</h1><p>本机与 NAS 存储</p></div>
+            <span class="iconbtn primary"><svg class="icon s20"><use href="#i-plus"/></svg></span>
+          </div>
+          <div class="scroll">
+            <div class="group-label">本机</div>
+            <div class="list">
+              <div class="row">
+                <span class="ico blue"><svg class="icon s20"><use href="#i-folder"/></svg></span>
+                <div class="meta"><b>本机存储</b><small>/storage/emulated/0</small></div>
+                <span class="tail"><span class="badge success"><svg class="icon s16" style="width:11px;height:11px"><use href="#i-check"/></svg>已授权</span><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+              <div class="row">
+                <span class="ico muted"><svg class="icon s20"><use href="#i-folder"/></svg></span>
+                <div class="meta"><b>应用目录</b><small>应用专属目录 · 始终可访问</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+            </div>
+            <div class="group-label">NAS / SMB · 2</div>
+            <div class="list">
+              <div class="row">
+                <span class="ico teal"><svg class="icon s20"><use href="#i-server"/></svg></span>
+                <div class="meta"><b>家里的 NAS</b><small>admin@192.168.1.10:445 / media</small><small style="color:#6ee7d6">根路径 · Anime/2026</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-edit"/></svg></span>
+              </div>
+              <div class="row">
+                <span class="ico teal"><svg class="icon s20"><use href="#i-server"/></svg></span>
+                <div class="meta"><b>书房共享</b><small>匿名@192.168.1.20:445 / comics</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-edit"/></svg></span>
+              </div>
+            </div>
+            <div class="card empty" style="margin-top:12px;padding:20px 14px;border-style:dashed;border-color:#2b3852;">
+              <div style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;">
+                <span class="ico teal" style="width:38px;height:38px;"><svg class="icon s20"><use href="#i-plus"/></svg></span>
+                <div><b style="font-size:13px;display:block;">添加 SMB 连接</b><small style="font-size:10.5px;color:var(--text-secondary);">支持 SMB2/3 · 匿名或账号 · 可指定根路径</small></div>
+              </div>
+            </div>
+            <p style="font-size:10.5px;color:var(--text-muted);margin-top:12px;line-height:1.6;">连接保存在本机；点击连接行从根路径开始浏览，点击右侧铅笔编辑或删除。同一主机的不同共享、不同根路径可分别保存。</p>
+          </div>
+          <nav class="tabbar">
+            <div class="tab"><svg class="icon"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="tab active"><svg class="icon"><use href="#i-server"/></svg><span>来源</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-settings"/></svg><span>设置</span></div>
+          </nav>
+        </div>
+      </div>
+      <p class="note">右上角“+”与底部“添加 SMB 连接”都进入同一表单；左侧本机存储未授权时右侧徽标变为黄色“未授权”，点击后进入浏览页显示授权引导条。</p>
+    </figure>
+
+    <!-- 09 设置 -->
+    <figure class="device">
+      <figcaption><span class="num">04</span> 设置</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="hero">
+            <div><h1>设置</h1><p>权限、阅读偏好与数据</p></div>
+          </div>
+          <div class="scroll">
+            <div class="group-label">存储与权限</div>
+            <div class="list">
+              <div class="row">
+                <span class="ico blue"><svg class="icon s20"><use href="#i-lock"/></svg></span>
+                <div class="meta"><b>文件访问权限</b><small>浏览设备存储中的视频与漫画</small></div>
+                <span class="tail"><span class="badge success"><svg class="icon" style="width:11px;height:11px"><use href="#i-check"/></svg>已授权</span></span>
+              </div>
+            </div>
+            <div class="group-label">阅读</div>
+            <div class="list">
+              <div class="row" style="flex-direction:column;align-items:stretch;gap:7px;padding-top:11px;padding-bottom:11px;">
+                <span style="font-size:12.5px;font-weight:650;">默认翻页方式</span>
+                <div class="seg"><span class="on">左右翻页</span><span>上下滚动</span></div>
+              </div>
+              <div class="row" style="flex-direction:column;align-items:stretch;gap:7px;padding-top:11px;padding-bottom:11px;">
+                <span style="font-size:12.5px;font-weight:650;">默认页面适配</span>
+                <div class="seg"><span>适应屏幕</span><span class="on">适应宽度</span></div>
+              </div>
+            </div>
+            <div class="group-label">数据</div>
+            <div class="list">
+              <div class="row">
+                <span class="ico danger"><svg class="icon s20"><use href="#i-trash"/></svg></span>
+                <div class="meta"><b style="color:#fca5a5;">清除最近记录</b><small>清空首页的观看与阅读进度</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+            </div>
+
+            <div class="group-label">关于</div>
+            <div class="list">
+              <div class="row">
+                <span class="logo" style="width:36px;height:36px;border-radius:10px;font-size:17px;">X</span>
+                <div class="meta"><b>XMediaViewer</b><small>版本 1.0 · 本地与 NAS 媒体查看器</small></div>
+              </div>
+            </div>
+          </div>
+          <nav class="tabbar">
+            <div class="tab"><svg class="icon"><use href="#i-home"/></svg><span>首页</span></div>
+            <div class="tab"><svg class="icon"><use href="#i-server"/></svg><span>来源</span></div>
+            <div class="tab active"><svg class="icon"><use href="#i-settings"/></svg><span>设置</span></div>
+          </nav>
+        </div>
+      </div>
+      <p class="note">“清除最近记录”弹出二次确认；确认后立即清空并按版本落盘，重启后不恢复。阅读偏好与阅读器共用同一 store，修改即生效并持久化。</p>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ===================== SMB 表单 ===================== -->
+<section id="smb">
+  <h2>SMB 连接表单（新增 / 编辑）</h2>
+  <p class="sec-desc">字段包括名称、服务器地址、端口、共享名、可选根路径（共享内子目录）、匿名开关、用户名/密码；“测试连接”即时反馈，“保存并浏览”进入根路径目录。</p>
+  <div class="devices">
+
+    <!-- 05 SMB 成功 -->
+    <figure class="device">
+      <figcaption><span class="num">05</span> SMB 表单 · 测试连接成功</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2>添加 SMB 连接</h2><p>支持 SMB2/3 · 账号或匿名</p></div>
+          </div>
+          <div class="form-body">
+            <div class="field"><div class="lbl">名称</div><div class="input">家里的 NAS</div></div>
+            <div class="field"><div class="lbl">服务器地址</div><div class="input">192.168.1.10</div></div>
+            <div class="two">
+              <div class="field"><div class="lbl">端口</div><div class="input">445</div></div>
+              <div class="field"><div class="lbl">共享名</div><div class="input">media</div></div>
+            </div>
+            <div class="field">
+              <div class="lbl">根路径 <em>可选</em></div>
+              <div class="input focus">Anime/2026</div>
+              <div class="hint">留空表示共享根；浏览返回不会越过此目录</div>
+            </div>
+            <div class="toggle-row">
+              <div class="tt"><b>匿名访问</b><small>关闭时使用下方账号密码</small></div>
+              <span class="switch"></span>
+            </div>
+            <div class="two" style="grid-template-columns:1fr 1fr;">
+              <div class="field"><div class="lbl">用户名</div><div class="input">admin</div></div>
+              <div class="field"><div class="lbl">密码</div><div class="input"><span>••••••••</span><span class="trail"><svg class="icon s18"><use href="#i-eye"/></svg></span></div></div>
+            </div>
+            <div class="banner success">
+              <svg class="icon s18"><use href="#i-check"/></svg>
+              <div class="b-body"><b>连接成功</b><small>已找到共享 media 与根路径 Anime/2026</small></div>
+            </div>
+          </div>
+          <div class="form-foot">
+            <span class="btn secondary">测试连接</span>
+            <span class="btn primary">保存并浏览</span>
+          </div>
+        </div>
+      </div>
+      <p class="note">“测试连接”会真实建立会话并验证共享与根路径；成功横幅显示在字段下方。新增保存后直接进入该连接的根路径目录；编辑保存后返回来源页（编辑态底部另有“删除连接”）。</p>
+    </figure>
+
+    <!-- 06 SMB 失败 -->
+    <figure class="device">
+      <figcaption><span class="num">06</span> SMB 表单 · 测试失败（认证错误）</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2>添加 SMB 连接</h2><p>支持 SMB2/3 · 账号或匿名</p></div>
+          </div>
+          <div class="form-body">
+            <div class="field"><div class="lbl">名称</div><div class="input">家里的 NAS</div></div>
+            <div class="field"><div class="lbl">服务器地址</div><div class="input">192.168.1.10</div></div>
+            <div class="two">
+              <div class="field"><div class="lbl">端口</div><div class="input">445</div></div>
+              <div class="field"><div class="lbl">共享名</div><div class="input">media</div></div>
+            </div>
+            <div class="field">
+              <div class="lbl">根路径 <em>可选</em></div>
+              <div class="input">Anime/2026</div>
+              <div class="hint">留空表示共享根；浏览返回不会越过此目录</div>
+            </div>
+            <div class="toggle-row">
+              <div class="tt"><b>匿名访问</b><small>关闭时使用下方账号密码</small></div>
+              <span class="switch"></span>
+            </div>
+            <div class="two" style="grid-template-columns:1fr 1fr;">
+              <div class="field"><div class="lbl">用户名</div><div class="input">admin</div></div>
+              <div class="field"><div class="lbl">密码</div><div class="input err"><span>••••••</span><span class="trail"><svg class="icon s18"><use href="#i-eye"/></svg></span></div></div>
+            </div>
+            <div class="banner danger">
+              <svg class="icon s18"><use href="#i-alert"/></svg>
+              <div class="b-body"><b>用户名或密码错误</b><small>请检查后重试</small></div>
+            </div>
+          </div>
+          <div class="form-foot">
+            <span class="btn secondary">测试连接</span>
+            <span class="btn primary">保存并浏览</span>
+          </div>
+        </div>
+      </div>
+      <p class="note">错误定位到字段（密码框红边）并在表单内给出原因，不使用 toast 一闪而过。测试请求中按钮显示加载态并禁用重复点击。其他测试错误：无法连接服务器 / 共享不存在或无权访问 / 根路径不存在或不是目录。</p>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ===================== 文件浏览 ===================== -->
+<section id="browser">
+  <h2>文件浏览（本地 / SMB 共用）</h2>
+  <p class="sec-desc">同一套列表与筛选；本地与 SMB 的差别只在顶部来源、路径信息与返回根边界。目录优先、自然排序、隐藏点文件。</p>
+  <div class="devices">
+
+    <!-- 07 本地浏览 -->
+    <figure class="device">
+      <figcaption><span class="num">07</span> 文件浏览 · 本地目录</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2>本机存储 · Download</h2><p>/storage/emulated/0/Download</p></div>
+            <span class="iconbtn solid"><svg class="icon s20"><use href="#i-refresh"/></svg></span>
+          </div>
+          <div class="pad" style="margin-bottom:9px;">
+            <div class="seg"><span class="on">全部</span><span>视频</span><span>漫画</span></div>
+          </div>
+          <div class="scroll">
+            <div class="list">
+              <div class="row">
+                <span class="ico blue"><svg class="icon s20"><use href="#i-folder"/></svg></span>
+                <div class="meta"><b>剧集</b><small>文件夹 · 2 项</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+              <div class="row">
+                <span class="ico blue"><svg class="icon s20"><use href="#i-folder"/></svg></span>
+                <div class="meta"><b>Comics</b><small>文件夹 · 1 项</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+              <div class="row">
+                <span class="ico blue"><svg class="icon s20"><use href="#i-film"/></svg></span>
+                <div class="meta"><b>Big_Buck_Bunny_360_10s.mp4</b><small>视频 · 967 KB · 12-27</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+              <div class="row">
+                <span class="ico blue"><svg class="icon s20"><use href="#i-film"/></svg></span>
+                <div class="meta"><b>demo.mkv</b><small>视频 · 1.2 MB · 12-27</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+              <div class="row">
+                <span class="ico violet"><svg class="icon s20"><use href="#i-book"/></svg></span>
+                <div class="meta"><b>星海旅人_第1话.cbz</b><small>漫画 · 1.8 MB · 12-27</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+              <div class="row dim">
+                <span class="ico muted"><svg class="icon s20"><use href="#i-file"/></svg></span>
+                <div class="meta"><b>readme.txt</b><small>其他 · 1 KB · 12-27</small></div>
+                <span class="tail"><span class="badge muted">不支持预览</span></span>
+              </div>
+            </div>
+            <p style="font-size:10.5px;color:var(--text-muted);margin:10px 4px 0;">共 6 项 · 目录优先 · 自然排序（page2 在 page10 之前）</p>
+          </div>
+        </div>
+      </div>
+      <p class="note">点击视频 → 播放器；点击 .zip/.cbz → 阅读器；点击其他文件给出“暂不支持打开此类型”的轻提示。返回键优先回上级目录，到根再退出并回到来源页/首页。</p>
+    </figure>
+
+    <!-- 08 未授权 -->
+    <figure class="device">
+      <figcaption><span class="num">08</span> 文件浏览 · 本地未授权</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2>本机存储</h2><p>/storage/emulated/0</p></div>
+            <span class="iconbtn solid"><svg class="icon s20"><use href="#i-refresh"/></svg></span>
+          </div>
+          <div class="form-body">
+            <div class="banner warning">
+              <svg class="icon s18"><use href="#i-lock"/></svg>
+              <div class="b-body"><b>需要“所有文件访问”权限</b><small>授权后才能浏览设备存储中的视频与漫画；授权前仍可使用应用目录。</small></div>
+            </div>
+            <span class="btn primary block" style="margin-top:10px;">去授权</span>
+            <div class="list" style="margin-top:14px;">
+              <div class="row">
+                <span class="ico muted"><svg class="icon s20"><use href="#i-folder"/></svg></span>
+                <div class="meta"><b>应用目录</b><small>始终可访问 · 可放入测试文件</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+            </div>
+            <div class="card empty" style="margin-top:18px;border-style:dashed;">
+              <span class="art" style="background:rgba(154,166,188,.08);border-color:var(--border);color:var(--text-secondary);"><svg class="icon s34"><use href="#i-folder"/></svg></span>
+              <h3 style="font-size:13.5px;">授权后这里显示目录内容</h3>
+              <p>返回系统设置授予权限后回到应用，列表会重新加载。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">权限状态由原生返回；从系统设置返回后页面自动重查并加载。任何无权限情况都不能崩溃或无限加载。</p>
+    </figure>
+
+    <!-- 10 SMB 浏览 -->
+    <figure class="device">
+      <figcaption><span class="num">09</span> 文件浏览 · SMB（根路径边界）</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2>家里的 NAS · Anime/2026</h2><p>media/Anime/2026 · SMB 2/3</p></div>
+            <span class="iconbtn solid"><svg class="icon s20"><use href="#i-refresh"/></svg></span>
+          </div>
+          <div class="pad" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;">
+            <div class="seg" style="flex:1;"><span class="on">全部</span><span>视频</span><span>漫画</span></div>
+          </div>
+          <div class="scroll">
+            <div class="list">
+              <div class="row">
+                <span class="ico blue"><svg class="icon s20"><use href="#i-folder"/></svg></span>
+                <div class="meta"><b>Season 1</b><small>文件夹 · 12 项</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+              <div class="row">
+                <span class="ico blue"><svg class="icon s20"><use href="#i-film"/></svg></span>
+                <div class="meta"><b>ep01.mp4</b><small>视频 · 24.8 MB · 12-20</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+              <div class="row">
+                <span class="ico violet"><svg class="icon s20"><use href="#i-book"/></svg></span>
+                <div class="meta"><b>第2卷.zip</b><small>漫画 · 46 MB · 12-21</small></div>
+                <span class="tail"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              </div>
+            </div>
+            <div class="banner info" style="margin-top:12px;">
+              <svg class="icon s18"><use href="#i-lock"/></svg>
+              <div class="b-body"><b>已到达该连接的根路径</b><small>返回将退出该来源，不会进入共享根或上一级目录。</small></div>
+            </div>
+            <p style="font-size:10.5px;color:var(--text-muted);margin:11px 4px 0;line-height:1.6;">播放/阅读时直接流式读取 SMB 数据（Range 随机读 + ZIP 按需解压），不下载整个文件。</p>
+          </div>
+        </div>
+      </div>
+      <p class="note">SMB 列表与本地列表同一组件，只是顶部信息与数据来源不同；根路径边界由浏览器路径栈控制，禁止返回越过配置的根路径。</p>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ===================== 设置（已包含在来源区，此处补充说明） ===================== -->
+
+<!-- ===================== 播放器 ===================== -->
+<section id="player">
+  <h2>视频播放器</h2>
+  <p class="sec-desc">进入默认横屏；控制层 3 秒无操作自动隐藏；显示续播提示；出错时覆盖错误面板。</p>
+  <div class="devices">
+
+    <!-- 11 播放器横屏 -->
+    <figure class="device wide">
+      <figcaption><span class="num">10</span> 视频播放器 · 横屏（控制层显示）</figcaption>
+      <div class="phone landscape">
+        <div class="player">
+          <svg class="art" viewBox="0 0 640 320" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <linearGradient id="vsky1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2340"/><stop offset=".55" stop-color="#3b2a63"/><stop offset="1" stop-color="#b35a3c"/></linearGradient>
+              <linearGradient id="vwater1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#143252"/><stop offset="1" stop-color="#071120"/></linearGradient>
+            </defs>
+            <rect width="640" height="320" fill="url(#vsky1)"/>
+            <circle cx="468" cy="112" r="44" fill="#ffcf7a" opacity=".92"/>
+            <circle cx="468" cy="112" r="70" fill="#ffcf7a" opacity=".14"/>
+            <path d="M0 232 L110 168 L212 226 L322 152 L452 238 L548 186 L640 226 V320 H0Z" fill="#0d1a2f"/>
+            <path d="M0 266 L150 210 L286 262 L420 218 L640 274 V320 H0Z" fill="#07121f"/>
+            <path d="M0 290 L160 248 L318 284 L470 252 L640 286 V320 H0Z" fill="#040b13"/>
+            <rect y="290" width="640" height="30" fill="url(#vwater1)" opacity=".55"/>
+            <path d="M60 86q10-8 20 0q10-8 20 0" fill="none" stroke="#0a1524" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M112 70q8-6 16 0q8-6 16 0" fill="none" stroke="#0a1524" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <div class="shade-top">
+            <span class="pbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><b>Big_Buck_Bunny_360_10s_1MB.mp4</b><small>本机存储 · 直接播放</small></div>
+            <span class="pbtn"><svg class="icon s20"><use href="#i-rotate"/></svg></span>
+          </div>
+          <div class="center-ctrls">
+            <span class="pbtn"><svg class="icon"><use href="#i-back10"/></svg></span>
+            <span class="pbtn big"><svg class="icon s28"><use href="#i-pause"/></svg></span>
+            <span class="pbtn"><svg class="icon"><use href="#i-fwd10"/></svg></span>
+          </div>
+          <div class="toast">已从 00:06 继续播放</div>
+          <div class="shade-bottom">
+            <span class="time">00:42</span>
+            <div class="slider"><div class="track"><div class="buffer" style="width:72%"></div><div class="fill" style="width:32%"></div><div class="thumb" style="left:32%"></div></div></div>
+            <span class="time">02:10</span>
+          </div>
+        </div>
+      </div>
+      <p class="note">横屏 640×320。点击画面显示/隐藏控制层；拖动进度条时暂停时间回写、松手 seek；左/中/右按钮为快退 10s / 播放暂停 / 快进 10s；右上角切换竖屏，退出恢复竖屏。右上/返回等触控区 ≥ 40dp（竖屏再放大至 44dp 以上），当前稿为视觉示意。</p>
+    </figure>
+
+    <!-- 12 播放器竖屏 -->
+    <figure class="device">
+      <figcaption><span class="num">11</span> 视频播放器 · 竖屏</figcaption>
+      <div class="phone dark">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar" style="padding-top:2px;">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2 style="font-size:14px;">Sintel 预告片</h2><p>家里的 NAS / movies · 流式播放</p></div>
+            <span class="iconbtn solid"><svg class="icon s20"><use href="#i-rotate"/></svg></span>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding-bottom:40px;">
+            <div class="pvideo">
+              <svg class="art" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block;">
+                <defs>
+                  <linearGradient id="vsky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1c38"/><stop offset=".6" stop-color="#2a3d6b"/><stop offset="1" stop-color="#6d4a7c"/></linearGradient>
+                </defs>
+                <rect width="640" height="360" fill="url(#vsky2)"/>
+                <circle cx="150" cy="100" r="52" fill="#e9e4d0" opacity=".86"/>
+                <circle cx="150" cy="100" r="80" fill="#e9e4d0" opacity=".10"/>
+                <path d="M0 268 L140 190 L260 252 L390 174 L530 258 L640 206 V360 H0Z" fill="#0b1526"/>
+                <path d="M0 308 L170 250 L340 300 L500 246 L640 296 V360 H0Z" fill="#060d17"/>
+                <circle cx="150" cy="100" r="36" fill="none" stroke="#cbd5e1" stroke-width="1.5" opacity=".5"/>
+              </svg>
+              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;">
+                <span class="pbtn big"><svg class="icon s28"><use href="#i-play"/></svg></span>
+              </div>
+            </div>
+            <div class="pcontrols-portrait">
+              <div class="row-time">
+                <span class="time" style="color:var(--text);font-size:11px;font-weight:650;">00:18</span>
+                <div class="slider" style="height:26px;"><div class="track" style="background:#232b3a;"><div class="buffer" style="width:58%;background:#2c3749;"></div><div class="fill" style="width:20%"></div><div class="thumb" style="left:20%"></div></div></div>
+                <span class="time" style="color:var(--text-secondary);font-size:11px;">01:30</span>
+              </div>
+              <div class="center-btns">
+                <span class="sbtn"><svg class="icon s20"><use href="#i-back10"/></svg></span>
+                <span class="sbtn main"><svg class="icon s28"><use href="#i-play"/></svg></span>
+                <span class="sbtn"><svg class="icon s20"><use href="#i-fwd10"/></svg></span>
+              </div>
+              <p style="text-align:center;font-size:10.5px;color:var(--text-muted);margin-top:10px;">点击画面显示/隐藏控制层 · 右上角旋转为横屏</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">竖屏时视频保持 16:9 居中、控制区放在下方拇指热区；切到横屏后使用上一稿的全屏控制层布局。两种方向使用同一播放器状态，旋转不重启播放。</p>
+    </figure>
+
+    <!-- 13 播放器错误 -->
+    <figure class="device wide">
+      <figcaption><span class="num">12</span> 视频播放器 · 播放失败</figcaption>
+      <div class="phone landscape">
+        <div class="player" style="background:#05070b;">
+          <svg class="art" viewBox="0 0 640 320" preserveAspectRatio="xMidYMid slice" style="opacity:.35;filter:blur(2px);">
+            <rect width="640" height="320" fill="#0c1320"/>
+            <path d="M0 242 L120 174 L230 238 L350 162 L480 244 L580 196 L640 230 V320 H0Z" fill="#070e18"/>
+          </svg>
+          <div class="shade-top" style="justify-content:flex-start;">
+            <span class="pbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><b>broken.mp4</b><small>本机存储</small></div>
+          </div>
+          <div class="center-ctrls" style="flex-direction:column;gap:10px;">
+            <span style="width:54px;height:54px;border-radius:50%;background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.32);color:#fca5a5;display:flex;align-items:center;justify-content:center;"><svg class="icon s28"><use href="#i-alert"/></svg></span>
+            <b style="font-size:15px;color:#fff;">播放失败，可能是不支持的文件格式</b>
+            <small style="font-size:11.5px;color:rgba(255,255,255,.65);">请重试，或返回选择其他文件</small>
+            <div style="display:flex;gap:9px;margin-top:4px;">
+              <span class="btn sm primary">重试</span>
+              <span class="btn sm ghost" style="color:#fff;border-color:rgba(255,255,255,.24);background:rgba(255,255,255,.06);">返回</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">错误覆盖层不离开播放器页面；点击“重试”重新创建流并尝试播放；错误文案由错误码统一映射（如 PLAYBACK_FAILED / STREAM_FAILED / NOT_FOUND）。</p>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ===================== 漫画阅读器 ===================== -->
+<section id="reader">
+  <h2>漫画阅读器</h2>
+  <p class="sec-desc">默认左右分页；可切上下滚动；点击左/右区域翻页、中间显示/隐藏工具栏；工具栏含页码、适配切换、滑块跳页。</p>
+  <div class="devices">
+
+    <!-- 14 左右分页 -->
+    <figure class="device">
+      <figcaption><span class="num">13</span> 漫画阅读器 · 左右分页（工具栏显示）</figcaption>
+      <div class="phone dark">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="comic-stage">
+            <svg class="comic-page" viewBox="0 0 320 460" preserveAspectRatio="xMidYMid meet">
+              <rect width="320" height="460" fill="#f1ede3"/>
+              <rect x="10" y="10" width="300" height="152" fill="#0e1220"/>
+              <circle cx="242" cy="66" r="40" fill="#f4c95d"/>
+              <circle cx="242" cy="66" r="58" fill="none" stroke="#f4c95d" stroke-width="1.2" opacity=".35"/>
+              <circle cx="44" cy="34" r="1.8" fill="#fff" opacity=".8"/><circle cx="92" cy="58" r="1.3" fill="#fff" opacity=".7"/><circle cx="140" cy="26" r="1.6" fill="#fff" opacity=".8"/><circle cx="300" cy="42" r="1.4" fill="#fff" opacity=".7"/><circle cx="60" cy="112" r="1.2" fill="#fff" opacity=".6"/><circle cx="210" cy="30" r="1.2" fill="#fff" opacity=".6"/>
+              <path d="M10 150 L78 100 L140 138 L210 94 L310 160 V162 H10Z" fill="#1b2440"/>
+              <path d="M10 150 L78 100 L140 138 L210 94 L310 160 V162 H10Z" fill="none" stroke="#111" stroke-width="2"/>
+              <rect x="10" y="10" width="300" height="152" fill="none" stroke="#111" stroke-width="2.5"/>
+              <ellipse cx="98" cy="48" rx="50" ry="21" fill="#fff8e7" stroke="#111" stroke-width="2"/>
+              <text x="98" y="53" text-anchor="middle" font-size="13" font-weight="800" fill="#111" font-family="'PingFang SC','Noto Sans SC',sans-serif">星星在呼唤</text>
+              <rect x="10" y="172" width="144" height="170" fill="#e6e0d3" stroke="#111" stroke-width="2.5"/>
+              <circle cx="82" cy="234" r="23" fill="#151821"/>
+              <path d="M42 342 C42 282 122 282 122 342Z" fill="#151821"/>
+              <path d="M64 228 q18-16 36 0" fill="none" stroke="#f1ede3" stroke-width="3" stroke-linecap="round"/>
+              <ellipse cx="102" cy="194" rx="38" ry="15" fill="#fff" stroke="#111" stroke-width="2"/>
+              <text x="102" y="199" text-anchor="middle" font-size="12" font-weight="800" fill="#111" font-family="'PingFang SC','Noto Sans SC',sans-serif">出发！</text>
+              <rect x="164" y="172" width="146" height="170" fill="#dce8f2" stroke="#111" stroke-width="2.5"/>
+              <circle cx="238" cy="252" r="44" fill="#4F8DFF"/>
+              <path d="M196 236 q42-22 84 4" fill="none" stroke="#9B7BFF" stroke-width="7" stroke-linecap="round" opacity=".85"/>
+              <ellipse cx="238" cy="252" rx="72" ry="15" fill="none" stroke="#111" stroke-width="3"/>
+              <circle cx="220" cy="236" r="12" fill="#7fb0ff" opacity=".55"/>
+              <text x="238" y="318" text-anchor="middle" font-size="9" fill="#111" font-weight="700" letter-spacing="2" font-family="system-ui,sans-serif">NEW WORLD</text>
+              <rect x="10" y="352" width="300" height="96" fill="#0e1220" stroke="#111" stroke-width="2.5"/>
+              <path d="M28 424 Q112 362 196 402 T306 378" fill="none" stroke="#9B7BFF" stroke-width="4.5" stroke-linecap="round"/>
+              <polygon points="280,390 310,374 300,406" fill="#f4c95d"/>
+              <circle cx="52" cy="380" r="2" fill="#fff"/><circle cx="118" cy="396" r="1.4" fill="#fff"/><circle cx="176" cy="372" r="1.6" fill="#fff"/>
+              <text x="292" y="440" text-anchor="end" font-size="10" fill="#9AA6BC" font-weight="700" font-family="system-ui,sans-serif">— 3 —</text>
+            </svg>
+          </div>
+          <div class="overlay-top overlay-bar">
+            <span class="iconbtn" style="color:#fff;"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><b>星海旅人_第1话.cbz</b><small>第 3 / 12 页 · 本机存储</small></div>
+            <span class="iconbtn" style="color:#fff;background:rgba(10,13,20,.55);border:1px solid rgba(255,255,255,.14);"><svg class="icon s20"><use href="#i-pages"/></svg></span>
+          </div>
+          <div class="overlay-bottom">
+            <div class="reader-bottom-row">
+              <span class="ctrl-pill"><svg class="icon s16"><use href="#i-pages"/></svg>左右翻页</span>
+              <span class="ctrl-pill on"><svg class="icon s16"><use href="#i-width"/></svg>适应宽度</span>
+              <span style="flex:1"></span>
+              <span class="reader-pill">第 3 / 12 页</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:7px;">
+              <span class="iconbtn" style="width:34px;height:34px;color:#fff;background:rgba(10,13,20,.6);border:1px solid rgba(255,255,255,.12);"><svg class="icon s18"><use href="#i-chevron-right"/></svg></span>
+              <div class="slider"><div class="track"><div class="fill violet" style="width:25%"></div><div class="thumb violet" style="left:25%"></div></div></div>
+              <span style="font-size:10.5px;color:rgba(255,255,255,.72);font-weight:650;min-width:28px;text-align:right;">3 / 12</span>
+            </div>
+          </div>
+          <div style="position:absolute;left:0;top:70px;bottom:96px;width:32%;"></div>
+          <div style="position:absolute;right:0;top:70px;bottom:96px;width:32%;"></div>
+        </div>
+      </div>
+      <p class="note">点击左 32% → 上一页、右 32% → 下一页、中间 36% → 显示/隐藏工具层（隐藏时状态栏一并隐藏，进入沉浸）。工具栏：顶部返回/标题/页码/模式切换；底部适配切换、滑块跳页、首页/末页边界不越界。</p>
+    </figure>
+
+    <!-- 15 上下滚动 -->
+    <figure class="device">
+      <figcaption><span class="num">14</span> 漫画阅读器 · 上下滚动（工具栏显示）</figcaption>
+      <div class="phone dark">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="comic-stage" style="align-items:flex-start;overflow:hidden;background:#050608;">
+            <div style="width:100%;padding:72px 0 120px;">
+              <svg class="comic-page" viewBox="0 0 320 400" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+                <rect width="320" height="400" fill="#f1ede3"/>
+                <rect x="10" y="10" width="300" height="116" fill="#13284d" stroke="#111" stroke-width="2.5"/>
+                <circle cx="252" cy="52" r="24" fill="#f4c95d"/>
+                <path d="M10 126 L86 78 L150 112 L224 70 L310 124 V128 H10Z" fill="#0c1a30"/>
+                <rect x="10" y="10" width="300" height="116" fill="none" stroke="#111" stroke-width="2.5"/>
+                <ellipse cx="92" cy="44" rx="48" ry="17" fill="#fff" stroke="#111" stroke-width="2"/>
+                <text x="92" y="48" text-anchor="middle" font-size="11.5" font-weight="800" fill="#111" font-family="'PingFang SC','Noto Sans SC',sans-serif">下一站，月球</text>
+                <rect x="10" y="136" width="300" height="118" fill="#e3e9ef" stroke="#111" stroke-width="2.5"/>
+                <circle cx="160" cy="196" r="42" fill="#b9c3d4"/>
+                <circle cx="146" cy="184" r="9" fill="#eef2f7" opacity=".7"/>
+                <circle cx="176" cy="210" r="6" fill="#eef2f7" opacity=".6"/>
+                <path d="M118 210 q42-26 84 8" fill="none" stroke="#9B7BFF" stroke-width="5" stroke-linecap="round"/>
+                <rect x="10" y="264" width="300" height="126" fill="#0e1220" stroke="#111" stroke-width="2.5"/>
+                <circle cx="60" cy="300" r="2" fill="#fff"/><circle cx="120" cy="330" r="1.4" fill="#fff"/><circle cx="250" cy="310" r="1.8" fill="#fff"/><circle cx="282" cy="354" r="1.2" fill="#fff"/>
+                <path d="M28 372 Q100 322 176 356 T296 328" fill="none" stroke="#f4c95d" stroke-width="3.5" stroke-dasharray="2 9" stroke-linecap="round"/>
+                <text x="296" y="384" text-anchor="end" font-size="9.5" fill="#9AA6BC" font-weight="700" font-family="system-ui,sans-serif">— 4 —</text>
+              </svg>
+              <div style="height:6px;background:#050608;"></div>
+              <svg class="comic-page" viewBox="0 0 320 400" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;opacity:.92;">
+                <rect width="320" height="400" fill="#f1ede3"/>
+                <rect x="10" y="10" width="146" height="180" fill="#dbe6f0" stroke="#111" stroke-width="2.5"/>
+                <rect x="164" y="10" width="146" height="180" fill="#e9e2d4" stroke="#111" stroke-width="2.5"/>
+                <circle cx="86" cy="96" r="34" fill="#4F8DFF"/>
+                <ellipse cx="86" cy="96" rx="56" ry="12" fill="none" stroke="#111" stroke-width="2.5"/>
+                <circle cx="236" cy="96" r="30" fill="#151821"/>
+                <path d="M198 190 C198 140 274 140 274 190Z" fill="#151821"/>
+                <path d="M220 88 q16-12 32 0" fill="none" stroke="#f1ede3" stroke-width="3" stroke-linecap="round"/>
+                <rect x="10" y="200" width="300" height="190" fill="#0e1220" stroke="#111" stroke-width="2.5"/>
+                <path d="M30 360 Q110 280 190 330 T300 296" fill="none" stroke="#9B7BFF" stroke-width="4" stroke-linecap="round"/>
+                <polygon points="278,310 306,292 298,322" fill="#f4c95d"/>
+                <text x="294" y="382" text-anchor="end" font-size="9.5" fill="#9AA6BC" font-weight="700" font-family="system-ui,sans-serif">— 5 —</text>
+              </svg>
+            </div>
+          </div>
+          <div class="overlay-top overlay-bar">
+            <span class="iconbtn" style="color:#fff;"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><b>星海旅人_第1话.cbz</b><small>第 4 / 12 页 · 上下滚动</small></div>
+            <span class="iconbtn" style="color:#fff;background:rgba(10,13,20,.55);border:1px solid rgba(255,255,255,.14);"><svg class="icon s20"><use href="#i-scroll"/></svg></span>
+          </div>
+          <div class="overlay-bottom">
+            <div class="reader-bottom-row">
+              <span class="ctrl-pill"><svg class="icon s16"><use href="#i-scroll"/></svg>上下滚动</span>
+              <span class="ctrl-pill on"><svg class="icon s16"><use href="#i-fit"/></svg>适应屏幕</span>
+              <span style="flex:1"></span>
+              <span class="reader-pill">第 4 / 12 页</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:7px;">
+              <span class="iconbtn" style="width:34px;height:34px;color:#fff;background:rgba(10,13,20,.6);border:1px solid rgba(255,255,255,.12);"><svg class="icon s18" style="transform:rotate(-90deg)"><use href="#i-chevron-right"/></svg></span>
+              <div class="slider"><div class="track"><div class="fill violet" style="width:33%"></div><div class="thumb violet" style="left:33%"></div></div></div>
+              <span style="font-size:10.5px;color:rgba(255,255,255,.72);font-weight:650;min-width:28px;text-align:right;">4 / 12</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">纵向连续列表，页与页之间细缝；滚动到当前页对应当前页码并写进度。切回左右模式保持当前页。工具栏隐藏时状态栏一并隐藏（沉浸阅读）。</p>
+    </figure>
+
+    <!-- 16 漫画错误 -->
+    <figure class="device">
+      <figcaption><span class="num">15</span> 漫画阅读器 · 损坏归档错误</figcaption>
+      <div class="phone dark">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2>broken.cbz</h2><p>本机存储</p></div>
+          </div>
+          <div class="center-state">
+            <span class="halo"><svg class="icon s34"><use href="#i-alert"/></svg></span>
+            <h3>压缩包损坏或格式不支持</h3>
+            <p>无法读取该文件的 ZIP 目录，可能文件已损坏或被截断。</p>
+            <div class="actions">
+              <span class="btn primary">重试</span>
+              <span class="btn ghost">返回</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">其他错误文案：空包“未找到可阅读的图片”、加密包“暂不支持加密压缩包”、读取失败“读取失败，请重试”；均提供重试/返回，不崩溃。</p>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ===================== 状态 ===================== -->
+<section id="states">
+  <h2>空 / 加载 / 错误状态</h2>
+  <p class="sec-desc">所有列表页与栈页面都覆盖三种状态，避免空白与无限加载。</p>
+  <div class="devices">
+
+    <!-- 17 加载 -->
+    <figure class="device">
+      <figcaption><span class="num">16</span> 文件浏览 · 加载中</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2>家里的 NAS · Movies</h2><p>正在读取目录…</p></div>
+            <span class="iconbtn solid"><svg class="icon s20"><use href="#i-refresh"/></svg></span>
+          </div>
+          <div class="scroll" style="padding-top:4px;">
+            <div class="list" style="padding:4px 0;">
+              <div class="row"><span class="ico muted"></span><div class="meta" style="display:flex;flex-direction:column;gap:7px;"><div class="skeleton" style="width:46%"></div><div class="skeleton" style="width:68%;height:9px;"></div></div></div>
+              <div class="row"><span class="ico muted"></span><div class="meta" style="display:flex;flex-direction:column;gap:7px;"><div class="skeleton" style="width:58%"></div><div class="skeleton" style="width:34%;height:9px;"></div></div></div>
+              <div class="row"><span class="ico muted"></span><div class="meta" style="display:flex;flex-direction:column;gap:7px;"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:52%;height:9px;"></div></div></div>
+              <div class="row"><span class="ico muted"></span><div class="meta" style="display:flex;flex-direction:column;gap:7px;"><div class="skeleton" style="width:62%"></div><div class="skeleton" style="width:30%;height:9px;"></div></div></div>
+              <div class="row"><span class="ico muted"></span><div class="meta" style="display:flex;flex-direction:column;gap:7px;"><div class="skeleton" style="width:44%"></div><div class="skeleton" style="width:58%;height:9px;"></div></div></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:18px;color:var(--text-muted);font-size:11px;"><span class="spinner sm"></span> 正在读取 SMB 目录</div>
+          </div>
+        </div>
+      </div>
+      <p class="note">首次进入/刷新显示骨架行与轻提示；超过超时时间（约 15s）转为错误态，不无限转圈。</p>
+    </figure>
+
+    <!-- 18 空目录 -->
+    <figure class="device">
+      <figcaption><span class="num">17</span> 文件浏览 · 空目录</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2>本机存储 · Empty</h2><p>/storage/emulated/0/Empty</p></div>
+            <span class="iconbtn solid"><svg class="icon s20"><use href="#i-refresh"/></svg></span>
+          </div>
+          <div class="pad" style="margin-bottom:6px;"><div class="seg"><span class="on">全部</span><span>视频</span><span>漫画</span></div></div>
+          <div class="center-state">
+            <span class="halo muted"><svg class="icon s34"><use href="#i-folder"/></svg></span>
+            <h3>这个目录是空的</h3>
+            <p>没有找到视频、漫画或其他文件。可以返回上级目录，或刷新后再试。</p>
+            <div class="actions"><span class="btn secondary">返回上级</span><span class="btn ghost">刷新</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">筛选后结果为空同样复用此空态（文案说明当前筛选条件）。</p>
+    </figure>
+
+    <!-- 19 SMB 错误 -->
+    <figure class="device">
+      <figcaption><span class="num">18</span> SMB 浏览 · 连接失败</figcaption>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span class="sb-right"><span class="sb-signal"><i></i><i></i><i></i><i></i></span><svg class="icon s16"><use href="#i-wifi"/></svg><span class="sb-battery"></span></span></div>
+        <div class="screen">
+          <div class="appbar">
+            <span class="iconbtn"><svg class="icon"><use href="#i-arrow-left"/></svg></span>
+            <div class="titles"><h2>家里的 NAS</h2><p>无法连接</p></div>
+            <span class="iconbtn solid"><svg class="icon s20"><use href="#i-refresh"/></svg></span>
+          </div>
+          <div class="center-state">
+            <span class="halo"><svg class="icon s34"><use href="#i-wifi" style="opacity:.35"/></svg><svg class="icon s20" style="position:absolute;margin-top:20px;"><use href="#i-alert"/></svg></span>
+            <h3>无法连接服务器</h3>
+            <p>请检查地址、端口与网络后重试。若凭据有误会提示“用户名或密码错误”；共享不存在会单独提示。</p>
+            <div class="actions">
+              <span class="btn primary">重试</span>
+              <span class="btn ghost">返回</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">错误原因由错误码区分，文案来自统一映射表；重试重新走“获取 SMB 配置 → 列目录”流程，同一页面内状态轮回。</p>
+    </figure>
+
+  </div>
+</section>
+
+</main>
+
+<footer class="footnote">
+  <p><b>设计标注：</b>本 HTML 为视觉评审稿，所有颜色/间距/字号均对应 <span class="kbd">docs/03-ui-design.md</span> §3。真实实现使用 SVG 图标组件（同一套 24×24 线框）与 <span class="kbd">StyleSheet</span>，不引入外部字体与图片资源。</p>
+  <p style="margin-top:6px;"><b>与需求对应：</b>首页/来源/设置 → <span class="kbd">app-shell</span>、<span class="kbd">media-library</span>；文件浏览 → <span class="kbd">local-storage</span>；SMB 表单与根路径 → <span class="kbd">smb-sources</span>；播放器 → <span class="kbd">video-playback</span>；阅读器 → <span class="kbd">comic-reader</span>。</p>
+</footer>
+
+</body>
+</html>
