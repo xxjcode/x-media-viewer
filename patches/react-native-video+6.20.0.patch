@@ -1,5 +1,5 @@
 diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
-index d9d149a..7261731 100644
+index d9d149a..944711c 100644
 --- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 +++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 @@ -20,6 +20,7 @@ import android.content.ServiceConnection;
@@ -10,7 +10,18 @@ index d9d149a..7261731 100644
  import android.os.Handler;
  import android.os.IBinder;
  import android.os.Looper;
-@@ -83,6 +84,7 @@ import androidx.media3.exoplayer.ima.ImaAdsLoader;
+@@ -41,6 +42,10 @@ import androidx.annotation.WorkerThread;
+ import androidx.media3.common.AudioAttributes;
+ import androidx.media3.common.C;
+ import androidx.media3.common.Format;
++import androidx.media3.extractor.Extractor;
++import androidx.media3.extractor.ExtractorsFactory;
++import androidx.media3.extractor.text.DefaultSubtitleParserFactory;
++import androidx.media3.extractor.text.SubtitleExtractor;
+ import androidx.media3.common.MediaItem;
+ import androidx.media3.common.MediaMetadata;
+ import androidx.media3.common.Metadata;
+@@ -83,6 +88,7 @@ import androidx.media3.exoplayer.ima.ImaAdsLoader;
  import androidx.media3.exoplayer.ima.ImaServerSideAdInsertionMediaSource;
  import androidx.media3.exoplayer.ima.ImaServerSideAdInsertionUriBuilder;
  import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
@@ -18,7 +29,15 @@ index d9d149a..7261731 100644
  import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
  import androidx.media3.exoplayer.rtsp.RtspMediaSource;
  import androidx.media3.exoplayer.smoothstreaming.DefaultSsChunkSource;
-@@ -264,6 +266,7 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -91,6 +97,7 @@ import androidx.media3.exoplayer.source.ClippingMediaSource;
+ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+ import androidx.media3.exoplayer.source.MediaSource;
+ import androidx.media3.exoplayer.source.MergingMediaSource;
++import androidx.media3.exoplayer.source.SingleSampleMediaSource;
+ import androidx.media3.exoplayer.source.ProgressiveMediaSource;
+ import androidx.media3.exoplayer.source.TrackGroupArray;
+ import androidx.media3.exoplayer.source.ads.AdsMediaSource;
+@@ -264,6 +271,7 @@ public class ReactExoplayerView extends FrameLayout implements
      private boolean disableDisconnectError;
      private boolean preventsDisplaySleepDuringVideoPlayback = true;
      private float mProgressUpdateInterval = 250.0f;
@@ -26,7 +45,7 @@ index d9d149a..7261731 100644
      protected boolean playInBackground = false;
      private boolean mReportBandwidth = false;
      private boolean controls = false;
-@@ -833,6 +836,7 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -833,6 +841,7 @@ public class ReactExoplayerView extends FrameLayout implements
                  new DefaultRenderersFactory(getContext())
                          .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
                          .setEnableDecoderFallback(true)
@@ -34,7 +53,48 @@ index d9d149a..7261731 100644
                          .forceEnableMediaCodecAsynchronousQueueing();
  
          DefaultMediaSourceFactory mediaSourceFactory;
-@@ -2213,6 +2217,48 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -1253,6 +1262,40 @@ public class ReactExoplayerView extends FrameLayout implements
+                 )
+                 .createMediaSource(mediaItem);
+ 
++        // Side-loaded subtitles: specific MediaSource factories ignore
++        // MediaItem.subtitleConfigurations (only DefaultMediaSourceFactory merges
++        // them), so merge SingleSampleMediaSource instances explicitly.
++        if (subtitleConfigurations != null && !subtitleConfigurations.isEmpty()) {
++            MediaSource[] mergedSources = new MediaSource[subtitleConfigurations.size() + 1];
++            mergedSources[0] = mediaSource;
++            DefaultSubtitleParserFactory parserFactory = new DefaultSubtitleParserFactory();
++            for (int i = 0; i < subtitleConfigurations.size(); i++) {
++                MediaItem.SubtitleConfiguration config = subtitleConfigurations.get(i);
++                Format subtitleFormat = new Format.Builder()
++                        .setSampleMimeType(config.mimeType)
++                        .setLanguage(config.language)
++                        .setSelectionFlags(config.selectionFlags)
++                        .setRoleFlags(config.roleFlags)
++                        .setLabel(config.label)
++                        .setId(config.id)
++                        .build();
++                if (parserFactory.supportsFormat(subtitleFormat)) {
++                    ExtractorsFactory subtitleExtractors = () -> new Extractor[] {
++                            new SubtitleExtractor(parserFactory.create(subtitleFormat), subtitleFormat)
++                    };
++                    mergedSources[i + 1] = new ProgressiveMediaSource.Factory(
++                            mediaDataSourceFactory, subtitleExtractors)
++                            .setLoadErrorHandlingPolicy(
++                                    ReactExoplayerView.this.config.buildLoadErrorHandlingPolicy(source.getMinLoadRetryCount()))
++                            .createMediaSource(MediaItem.fromUri(config.uri));
++                } else {
++                    mergedSources[i + 1] = new SingleSampleMediaSource.Factory(mediaDataSourceFactory)
++                            .createMediaSource(config, C.TIME_UNSET);
++                }
++            }
++            mediaSource = new MergingMediaSource(mergedSources);
++        }
++
+         if (cropStartMs >= 0 && cropEndMs >= 0) {
+             return new ClippingMediaSource(mediaSource, cropStartMs * 1000, cropEndMs * 1000);
+         } else if (cropStartMs >= 0) {
+@@ -2213,6 +2256,48 @@ public class ReactExoplayerView extends FrameLayout implements
          mProgressUpdateInterval = progressUpdateInterval;
      }
  
@@ -84,7 +144,7 @@ index d9d149a..7261731 100644
          mReportBandwidth = reportBandwidth;
      }
 diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
-index b9e0656..e3a10f5 100644
+index b9e0656..028fe66 100644
 --- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
 +++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
 @@ -39,6 +39,7 @@ class ReactExoplayerViewManager(private val config: ReactExoplayerConfig) : View
@@ -99,7 +159,7 @@ index b9e0656..e3a10f5 100644
          videoView.setProgressUpdateInterval(progressUpdateInterval)
      }
  
-+    @ReactProp(name = PROP_DECODER_MODE, defaultString = "auto")
++    @ReactProp(name = PROP_DECODER_MODE)
 +    fun setDecoderMode(videoView: ReactExoplayerView, decoderMode: String?) {
 +        videoView.setDecoderMode(decoderMode)
 +    }
@@ -107,6 +167,19 @@ index b9e0656..e3a10f5 100644
      @ReactProp(name = PROP_REPORT_BANDWIDTH, defaultBoolean = false)
      fun setReportBandwidth(videoView: ReactExoplayerView, reportBandwidth: Boolean) {
          videoView.setReportBandwidth(reportBandwidth)
+diff --git a/node_modules/react-native-video/lib/types/video.d.ts b/node_modules/react-native-video/lib/types/video.d.ts
+index 6e61b89..4375170 100644
+--- a/node_modules/react-native-video/lib/types/video.d.ts
++++ b/node_modules/react-native-video/lib/types/video.d.ts
+@@ -289,6 +289,8 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
+     preferredForwardBufferDuration?: number;
+     preventsDisplaySleepDuringVideoPlayback?: boolean;
+     progressUpdateInterval?: number;
++    /** Android decoder preference: auto (default) | hardware | software */
++    decoderMode?: 'auto' | 'hardware' | 'software';
+     rate?: number;
+     renderLoader?: ReactNode | ((arg0: ReactVideoRenderLoaderProps) => ReactNode);
+     repeat?: boolean;
 diff --git a/node_modules/react-native-video/src/specs/VideoNativeComponent.ts b/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
 index 8af61eb..9df73c7 100644
 --- a/node_modules/react-native-video/src/specs/VideoNativeComponent.ts

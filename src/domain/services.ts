@@ -71,6 +71,7 @@ export interface SubtitleTrack {
   name: string;
   format: string;
   languageLabel?: string;
+  languageTag?: string;
   textTrackType: string;
   streamId: string;
   url: string;
@@ -115,6 +116,7 @@ export async function discoverSubtitles(
         name: candidate.name,
         format: candidate.format,
         languageLabel: candidate.languageLabel,
+        languageTag: candidate.languageTag,
         textTrackType: candidate.mime,
         streamId: stream.id,
         url: stream.url,

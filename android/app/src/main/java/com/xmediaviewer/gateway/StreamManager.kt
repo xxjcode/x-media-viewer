@@ -60,7 +60,7 @@ class StreamManager(
         val archive = req.archive
         if (archive != null) {
             if (archive.method != 0 && archive.method != 8) {
-                throw GatewayException("UNSUPPORTED_ARCHIVE", "不支持的压缩方式: ${archive.method}")
+                throw GatewayException("ARCHIVE_UNSUPPORTED_METHOD", "不支持的压缩方式: ${archive.method}")
             }
             if (archive.dataOffset < 0 || archive.compressedSize < 0 || archive.uncompressedSize < 0) {
                 throw GatewayException("INVALID_ARGUMENT", "归档切片参数非法")

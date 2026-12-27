@@ -93,13 +93,13 @@ interface StreamInfo { id: string; url: string; size: number }
 | 方法 | 语义 | 错误码 |
 | --- | --- | --- |
 | `list(ref): Promise<DirEntry[]>` | 列出目录（本地/SMB 共享内） | `PERMISSION_DENIED` `NOT_FOUND` `SMB_*` `IO_ERROR` |
-| `stat(ref): Promise<{isDirectory,size,mtime}>` | 文件/目录元信息 | 同上 |
+| `stat(ref): Promise<{exists,isDirectory,size,mtime}>` | 文件/目录元信息（不存在时 `exists:false`） | 同上 |
 | `readRange(ref, offset, length): Promise<string>` | 读指定区间，返回 base64（仅用于 ZIP 目录/本地头，单次上限 8MiB） | `NOT_FOUND` `SMB_*` `IO_ERROR` |
-| `readRanges(ref, offset, length, count): Promise<string[]>` | 同一文件句柄批量读等长小块（批量解析本地文件头） | 同上 |
+| `readRangesAt(ref, offsets[], length): Promise<string[]>` | 对同一文件按 `offsets` 数组批量读等长块（用于批量解析 ZIP 本地文件头 30B；单次长度上限 1MiB、批量上限 4096） | 同上 |
 | `testConnection(cfg: SmbConfig): Promise<{ok:true}>` | 建连 + 认证 + 共享存在 + 校验 `rootPath`（留空则共享根）为可列目录 | `SMB_UNREACHABLE` `SMB_AUTH_FAILED` `SMB_SHARE_NOT_FOUND` `SMB_ROOT_NOT_FOUND` |
-| `createStreams(reqs: StreamRequest[]): Promise<StreamInfo[]>` | 注册流资源，返回回环 URL；支持普通文件、ZIP 切片与 `textConversion:'auto-utf8'` 字幕转码 | `NOT_FOUND` `UNSUPPORTED_ARCHIVE` `STREAM_FAILED` |
+| `createStreams(reqs: StreamRequest[]): Promise<StreamInfo[]>` | 注册流资源，返回回环 URL；支持普通文件、ZIP 切片与 `textConversion:'auto-utf8'` 字幕转码 | `NOT_FOUND` `ARCHIVE_UNSUPPORTED_METHOD` `STREAM_FAILED` |
 | `releaseStreams(ids: string[])` | 注销资源 | — |
-| `getLocalRoots(): Promise<{path,label,kind}[]>` | 返回"内部存储/应用目录"等根路径 | — |
+| `getLocalRoots(): Promise<{path,kind}[]>` | 返回"内部存储（`storage`）/应用目录（`app`）"根路径 | — |
 | `getStorageAccess(): Promise<'granted'|'denied'>` | 是否具备所有文件访问权限 | — |
 | `openStorageAccessSettings()` | 跳系统"所有文件访问"授权页 | — |
 | `setOrientation(mode: 'portrait'|'landscape')` | 锁定当前 Activity 方向 | — |
@@ -109,6 +109,14 @@ interface StreamInfo { id: string; url: string; size: number }
 
 - 原生 `Promise.reject(code, message)`；JS `toAppError()` 按 `code` 映射为用户可读中文，并保留 `detail` 供日志。
 - 完整错误码：`PERMISSION_DENIED`、`NOT_FOUND`、`SMB_UNREACHABLE`、`SMB_AUTH_FAILED`、`SMB_SHARE_NOT_FOUND`、`SMB_ROOT_NOT_FOUND`、`SMB_ERROR`、`IO_ERROR`、`INVALID_ARGUMENT`、`ARCHIVE_INVALID`、`ARCHIVE_EMPTY`、`ARCHIVE_ENCRYPTED`、`ARCHIVE_UNSUPPORTED_METHOD`、`STREAM_FAILED`、`PLAYBACK_FAILED`、`CONNECTION_DELETED`（后几项可由 JS 领域层产生或归一）。
+
+### 3.4 阶段 2 实现口径补充
+
+- 方法命名以 3.2 表为准：`readRangesAt(ref, offsets[], length)` 取代初版设想的 `readRanges(ref, offset, length, count)`；`getLocalRoots()` 实际返回 `{path, kind:'storage'|'app'}[]`；`testConnection` 成功返回 `null`（Promise resolve），失败按上表 reject。
+- **SMB 连接池**：键 = `host|port|username|anonymous|share|sha256(password)`；复用前校验 `connection.isConnected && share.isConnected`；读取时遇到 `SMBRuntimeException`（如 “DiskShare has already been closed”）/网络会话过期状态码视为传输失败，仅驱逐当前失效 holder 并重建连接重试一次（幂等只读操作）。
+- **侧载字幕（react-native-video 6.20.0 + Media3 1.8 补丁）**：Media3 1.8 的 `TextRenderer` 默认关闭旧解码路径，而 `ProgressiveMediaSource`/DASH 等具体 Factory 不会合并 `MediaItem.subtitleConfigurations`。补丁在 `ReactExoplayerView#buildMediaSource` 中将侧载字幕构造成 `ProgressiveMediaSource(SubtitleExtractor(DefaultSubtitleParserFactory))`，在提取阶段解析为 `application/x-media3-cues` 后与主媒体 `MergingMediaSource` 合并；播放器侧监听 `onTextTracks` 获得平铺索引（`index/title/language`），优先以 `selectedTextTrack={type:'index', value}` 选择，避免初始 `title` 选择与轨道准备竞态；`source.textTracks` 在首次挂载 `<Video>` 前随字幕发现结果一起传入，避免 source 变化触发重载。仅解码方式补丁与上述字幕修复合并在 `patches/react-native-video+6.20.0.patch`（同时更新 `src/types/video.ts`、`lib/types/video.d.ts`、`src/specs/VideoNativeComponent.ts` 类型）。
+- **Debug 构建清单**：`android/app/src/debug/AndroidManifest.xml` + `network_security_config_debug.xml` 仅对 debug 构建额外放行 `10.0.2.2:8081`（模拟器访问宿主机 Metro），release/主清单仍只允许 `127.0.0.1`/`localhost` 明文。
+- **浏览器返回键**：硬件返回键注册在 `useFocusEffect` 内，仅当 Browser 页面处于焦点时拦截，避免在 Player/ComicReader 播放时误改底层浏览路径；页面返回按钮/根边界退出走 `navigation.goBack()`。
 
 ## 4. 回环流服务（Loopback Stream Server）
 
@@ -120,7 +128,7 @@ interface StreamInfo { id: string; url: string; size: number }
   - `HEAD` 不带 body。
 - 数据源三类：
   1. 本地文件：`RandomAccessFile.seek(start)` 分块（64KB）输出。
-  2. SMB 文件：复用连接池（键 = 连接参数哈希），每次请求打开/关闭文件句柄，`File.read(buf, offset, len)` 分块读（256KB，带超时），单句柄读串行化。
+  2. SMB 文件：复用连接池（键 = 连接参数哈希），复用前检查连接/共享存活（失效则驱逐重建一次），每次请求打开/关闭文件句柄，`File.read(buf, offset, len)` 分块读（64KB 块，带超时）。
   3. 归档条目：按 `ArchiveSlice` 从源读取压缩数据（stored 直接拷贝；deflate 用 `Inflater(true)`），输出解压后字节；Range 通过在解压流上跳过 `start` 字节实现（图片场景通常无 Range）。
   4. 字幕转码资源（`textConversion:'auto-utf8'`）：注册时或首次请求时读取整个字幕文件（上限 4MiB），按 BOM → 严格 UTF-8 解码 → GB18030 顺序探测编码并转为 UTF-8 字节缓存（内存），后续按普通字节流提供（含 Range/HEAD）。探测失败回退 UTF-8 原字节，交给 ExoPlayer 解析；解析失败不影响视频。
 - 资源生命周期：`createStreams` 注册（仅元数据，不持有句柄），`releaseStreams` 注销；注册表容量上限 1024，超限拒绝并提示。视频退出/漫画退出必须释放。
@@ -149,7 +157,7 @@ sequenceDiagram
 2. 分块读取中央目录（每次 ≤ 4MiB），遍历文件头（`0x02014b50`）：名称、通用标志（加密位 bit0 / UTF-8 位 bit11）、压缩方式、压缩/原始大小、本地头偏移；解析 Zip64 扩展字段（`0x0001`）。
 3. 过滤：跳过目录、`__MACOSX/`、任意路径段以 `.` 开头（隐藏/资源分支）；仅保留图片扩展名 `jpg jpeg png webp`；自然排序（数字按数值比较，大小写不敏感）。
 4. 批量读取每个保留条目的本地文件头（30 字节）计算 `dataOffset = localHeaderOffset + 30 + nameLen + extraLen`。
-5. 校验：加密（标志 bit0）→ `ARCHIVE_ENCRYPTED`；压缩方式非 0/8 → `UNSUPPORTED_ARCHIVE`；无图片 → `ARCHIVE_EMPTY`。
+5. 校验：加密（标志 bit0）→ `ARCHIVE_ENCRYPTED`；压缩方式非 0/8 → `ARCHIVE_UNSUPPORTED_METHOD`；无图片 → `ARCHIVE_EMPTY`。
 6. 页面流：`createStreams(pages.map → {source, archive:{dataOffset, compressedSize, uncompressedSize, method}, mime})`。
 7. 文件名编码：优先 UTF-8；`fflate.strFromU8` 解码。非 UTF-8 的 GBK 旧包暂不支持（文档记录，迭代可加原生转码）。
 

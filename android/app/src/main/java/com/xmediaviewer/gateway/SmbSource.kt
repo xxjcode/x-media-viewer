@@ -7,6 +7,7 @@ import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2ShareAccess
 import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.protocol.transport.TransportException
+import com.hierynomus.smbj.common.SMBRuntimeException
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig as SmbjConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
@@ -60,16 +61,28 @@ class SmbSource {
 
     private fun acquire(config: SmbConfig): Holder {
         val key = poolKey(config)
-        synchronized(lock) { pool[key]?.let { return it } }
-        val holder = openHolder(config)
-        val previous = synchronized(lock) { pool.put(key, holder) }
-        if (previous != null && previous !== holder) previous.closeQuietly()
-        return holder
+        synchronized(lock) {
+            val existing = pool[key]
+            if (existing != null && existing.connection.isConnected && existing.share.isConnected) {
+                return existing
+            }
+            if (existing != null) {
+                pool.remove(key)
+                existing.closeQuietly()
+            }
+            val holder = openHolder(config)
+            pool[key] = holder
+            return holder
+        }
     }
 
-    private fun evict(config: SmbConfig) {
-        val old = synchronized(lock) { pool.remove(poolKey(config)) }
-        old?.closeQuietly()
+    /** Evicts the pool entry only if it still points at the failing holder. */
+    private fun evict(config: SmbConfig, holder: Holder) {
+        val key = poolKey(config)
+        val removed = synchronized(lock) {
+            if (pool[key] === holder) pool.remove(key) else null
+        }
+        removed?.closeQuietly()
     }
 
     private fun openHolder(config: SmbConfig): Holder {
@@ -148,10 +161,15 @@ class SmbSource {
             try {
                 return block(holder.share)
             } catch (e: GatewayException) {
+                if (attempt == 0 && isTransportFailure(e)) {
+                    evict(config, holder)
+                    attempt++
+                    continue
+                }
                 throw e
             } catch (e: Exception) {
                 if (attempt == 0 && isTransportFailure(e)) {
-                    evict(config)
+                    evict(config, holder)
                     attempt++
                     continue
                 }
@@ -160,10 +178,24 @@ class SmbSource {
         }
     }
 
-    private fun isTransportFailure(e: Exception): Boolean {
+    private fun isTransportFailure(e: Throwable): Boolean {
         var cur: Throwable? = e
         while (cur != null) {
-            if (cur is IOException || cur is TransportException) return true
+            if (cur is SMBApiException) {
+                val status = cur.statusCode
+                if (status == STATUS_NETWORK_SESSION_EXPIRED ||
+                    status == STATUS_NETWORK_NAME_DELETED ||
+                    status == STATUS_USER_SESSION_DELETED ||
+                    status == STATUS_CONNECTION_DISCONNECTED
+                ) {
+                    return true
+                }
+            } else if (cur is IOException || cur is TransportException) {
+                return true
+            } else if (cur is SMBRuntimeException) {
+                // Non-API smbj runtime errors (e.g. "DiskShare has already been closed").
+                return true
+            }
             cur = cur.cause
         }
         return false
@@ -452,5 +484,9 @@ class SmbSource {
         private const val STATUS_ACCOUNT_LOCKED_OUT = 0xC0000234L
         private const val STATUS_BAD_NETWORK_NAME = 0xC00000CCL
         private const val STATUS_NOT_A_DIRECTORY = 0xC0000103L
+        private const val STATUS_USER_SESSION_DELETED = 0xC0000203L
+        private const val STATUS_CONNECTION_DISCONNECTED = 0xC000020CL
+        private const val STATUS_NETWORK_SESSION_EXPIRED = 0xC000035CL
+        private const val STATUS_NETWORK_NAME_DELETED = 0xC00000C9L
     }
 }
