@@ -55,6 +55,7 @@ flowchart LR
 | `react-native-best-practices` | callstackincubator/agent-skills（36.8K） | 原生模块重活放后台线程；避免桥接大块二进制（用本机 HTTP 流转发）；Zustand 原子订阅；不提前做无证据的 memo 化 |
 | OpenSpec skills（`openspec` / `openspec-propose` / `openspec-apply-change` / `openspec-archive-change` / `openspec-explore` / `openspec-sync-specs` / `openspec-update-change`） | `openspec init --tools oh-my-pi --scope project` 生成到项目 `.agents/skills/` | 需求/变更管理：提案、规范增量、任务跟踪、校验、归档（详见 §6） |
 | `code-review`（mattpocock/skills） | mattpocock/skills（1M+ installs） | 辅助：阶段提交前代码评审；不承担需求台账 |
+| `archify`（tt-a1i/archify） | GitHub 114k stars、skills.sh 210K installs；因仓库较大改用 sparse checkout 安装到 `~/.agents/skills/archify` | 交互式架构图：`docs/design/architecture.html`（validate / deliver / check 通过；本机无 Chrome 故 browser-check 跳过，已用可用浏览器人工目检） |
 
 未安装 UI 类 skill：设计规范由本仓库 `docs/03-ui-design.md` 固化，避免外部风格漂移。
 
@@ -79,6 +80,7 @@ flowchart LR
 
 ## 5. 交付物清单
 
+- 评审用 HTML：`docs/design/ui-mockup.html`（18 个界面/状态视觉稿）、`docs/design/architecture.html`（交互式架构图）
 - 可运行 APK：`android/app/build/outputs/apk/debug/app-debug.apk`（同时输出 release 未混淆包可选）
 - 源码：`src/`（JS/TS）+ `android/app/src/main/java/com/xmediaviewer/gateway/`（Kotlin）
 - 文档：`docs/00-process.md` ~ `docs/04-test-report.md`、`README.md`

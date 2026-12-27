@@ -76,3 +76,6 @@ yarn-error.log
 
 # Agent skills installed/managed locally (skills CLI, openspec init)
 .agents/
+
+# Archify working candidates and receipts
+.archify/
