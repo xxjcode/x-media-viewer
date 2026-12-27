@@ -23,6 +23,20 @@ import java.net.UnknownHostException
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
 
+/**
+ * Parses an optional `DOMAIN\user` identity. Windows 10 Microsoft accounts can be
+ * entered as `MicrosoftAccount\you@example.com`; `.\user` is treated as local.
+ */
+internal fun parseSmbIdentity(raw: String): Pair<String, String?> {
+    val trimmed = raw.trim()
+    val sep = trimmed.indexOf('\\')
+    if (sep <= 0 || sep >= trimmed.length - 1) return trimmed to null
+    val domain = trimmed.substring(0, sep)
+    val user = trimmed.substring(sep + 1)
+    if (user.isEmpty() || user.contains('\\')) return trimmed to null
+    return user to if (domain == ".") null else domain
+}
+
 /** SMB2/3 client backed by smbj with a small per-config connection pool. */
 class SmbSource {
     private class Holder(
@@ -55,7 +69,9 @@ class SmbSource {
     private val lock = Any()
 
     private fun poolKey(config: SmbConfig): String {
-        val base = "${config.host}|${config.port}|${config.username}|${config.anonymous}|${config.share}"
+        val (user, domain) = parseSmbIdentity(config.username)
+        val base =
+            "${config.host}|${config.port}|${domain ?: ""}|${user}|${config.anonymous}|${config.share}"
         return base + "|" + sha256Hex(config.password)
     }
 
@@ -104,7 +120,8 @@ class SmbSource {
             val auth = if (config.anonymous) {
                 AuthenticationContext.anonymous()
             } else {
-                AuthenticationContext(config.username, config.password.toCharArray(), null)
+                val (user, domain) = parseSmbIdentity(config.username)
+                AuthenticationContext(user, config.password.toCharArray(), domain)
             }
             session = try {
                 connection.authenticate(auth)

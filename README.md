@@ -13,7 +13,7 @@
 | 能力 | 实现 |
 | --- | --- |
 | 本地来源 | 本机存储（`MANAGE_EXTERNAL_STORAGE` 引导授权；未授权时可用应用目录兜底）与内置应用目录 |
-| NAS / SMB | SMB2/3（smbj 0.14.0）：多连接并存、匿名/账号、可选 `rootPath` 根边界、测试连接、编辑/删除、连接池失效自动重建 |
+| NAS / SMB | SMB2/3（smbj 0.14.0）：多连接并存、匿名/账号（支持 `域\用户名`，如 `PCNAME\user`、`MicrosoftAccount\邮箱`）、可选 `rootPath` 根边界、测试连接、编辑/删除、连接池失效自动重建 |
 | 文件浏览 | 目录优先 + 自然排序、目录/视频/漫画筛选、刷新与下拉刷新、隐藏文件/`__MACOSX` 过滤、空/错误/加载/无权限状态 |
 | 视频播放 | ExoPlayer（Media3 1.8，react-native-video 6.20.0）：流式 Range 播放、控制层、±10s、拖动、横竖屏、续播（>5s 且距结尾 >10s）、进度保存、错误重试 |
 | 解码方式 | 设置项 `自动 / 优先硬解 / 优先软解`，通过 `patch-package` 补丁透传到 Android `MediaCodecSelector`，`logcat -s XMVDecoder` 可查看候选顺序 |

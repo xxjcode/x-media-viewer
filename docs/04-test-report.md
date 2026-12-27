@@ -26,7 +26,7 @@
 | TypeScript | `npx tsc --noEmit` | 通过（0 error） |
 | ESLint | `npx eslint App.tsx src __tests__ jest.setup.js` | 通过（0 error；178 warnings：`no-inline-styles` 151、`no-void` 16、`no-bitwise` 8、`react/no-unstable-nested-components` 2、`no-shadow` 1） |
 | Jest | `npx jest --silent` | 4 suites / **29 tests passed** |
-| Kotlin JVM 单测 | `./gradlew :app:testDebugUnitTest` | `HttpRangeTest` 3 + `StreamingTest` 5 = **8 tests passed** |
+| Kotlin JVM 单测 | `./gradlew :app:testDebugUnitTest` | `HttpRangeTest` 3 + `StreamingTest` 5 + `SmbIdentityTest` 5 = **13 tests passed** |
 | Debug 构建 | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL；APK `android/app/build/outputs/apk/debug/app-debug.apk`（约 176 MB，含调试符号） |
 | Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL（10m 7s，282 tasks；4 个 ABI；产物 `android/app/build/outputs/apk/release/app-release.apk` 约 78 MB，模板 debug keystore 签名）；`adb install -r` 后**无需 Metro**独立启动，首页/播放/主题跟随均正常 |
 | OpenSpec | `openspec validate --all` | `change/deliver-mvp` 通过（1 passed, 0 failed） |
@@ -34,7 +34,7 @@
 
 Jest 覆盖：`location.test.ts`（URI 编解码、中文/空格、路径规范化与越界、自然排序、媒体类型、字幕语言与格式、大小/时长格式化）、`zip.test.ts`（字幕同目录匹配、普通/存储/deflate/目录/Zip64/截断/随机字节 ZIP 目录解析）、`services.test.ts`（目录过滤排序、漫画筛选/自然排序/归档切片/stored/错误码、字幕发现与 SMB 父路径、失败静默）、`stores.test.ts`（设置/连接/最近记录持久化、损坏 JSON 回落、校验、去重/上限/进度）。
 
-Kotlin JVM 覆盖：`HttpRangeTest`（Range 解析、非法/越界、无 Range 回退）；`StreamingTest`（本地 Range 200/206/416/HEAD、404、stored/deflate 归档切片 Range、GBK/UTF-8 BOM/UTF-16LE/UTF-16BE → UTF-8 转码、release 后 404）。
+Kotlin JVM 覆盖：`HttpRangeTest`（Range 解析、非法/越界、无 Range 回退）；`StreamingTest`（本地 Range 200/206/416/HEAD、404、stored/deflate 归档切片 Range、GBK/UTF-8 BOM/UTF-16LE/UTF-16BE → UTF-8 转码、release 后 404）；`SmbIdentityTest`（Windows/NAS 账号 `域\用户名`、`MicrosoftAccount\邮箱`、`.\本地用户` 与异常反斜杠输入的解析）。
 
 ## 3. 测试夹具与 SMB 服务
 
@@ -205,5 +205,5 @@ adb -s emulator-5554 shell am start -n com.xmediaviewer/.MainActivity
 ## 9. 结论与审核建议
 
 - 阶段 2 实现与阶段 3 自动化/端到端验证已完成，主链路（本地/SMB × 视频/漫画/字幕/设置/主题/权限）与异常链路均按预期工作，自动化检查全绿。
-- 证据：36 张模拟器截图（`docs/screenshots/`）、`XMVDecoder` / `onTextTracks` / SMB 错误日志、Jest 29 项与 Kotlin JVM 8 项测试、Debug/Release 构建（Release 独立包安装冒烟通过）、OpenSpec 校验。
+- 证据：36 张模拟器截图（`docs/screenshots/`）、`XMVDecoder` / `onTextTracks` / SMB 错误日志、Jest 29 项与 Kotlin JVM 13 项测试、Debug/Release 构建（Release 独立包安装冒烟通过）、OpenSpec 校验。
 - 请审核本报告与截图；审核通过后按流程执行 `openspec archive deliver-mvp` 并收尾（停止临时服务、清理 `/tmp` 测试环境已在本次交付前完成）。
