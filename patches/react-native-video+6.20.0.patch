@@ -1,0 +1,134 @@
+diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
+index d9d149a..7261731 100644
+--- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
++++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
+@@ -20,6 +20,7 @@ import android.content.ServiceConnection;
+ import android.media.AudioManager;
+ import android.net.Uri;
+ import android.os.Build;
++import android.util.Log;
+ import android.os.Handler;
+ import android.os.IBinder;
+ import android.os.Looper;
+@@ -83,6 +84,7 @@ import androidx.media3.exoplayer.ima.ImaAdsLoader;
+ import androidx.media3.exoplayer.ima.ImaServerSideAdInsertionMediaSource;
+ import androidx.media3.exoplayer.ima.ImaServerSideAdInsertionUriBuilder;
+ import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
++import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
+ import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
+ import androidx.media3.exoplayer.rtsp.RtspMediaSource;
+ import androidx.media3.exoplayer.smoothstreaming.DefaultSsChunkSource;
+@@ -264,6 +266,7 @@ public class ReactExoplayerView extends FrameLayout implements
+     private boolean disableDisconnectError;
+     private boolean preventsDisplaySleepDuringVideoPlayback = true;
+     private float mProgressUpdateInterval = 250.0f;
++    private volatile String decoderMode = "auto";
+     protected boolean playInBackground = false;
+     private boolean mReportBandwidth = false;
+     private boolean controls = false;
+@@ -833,6 +836,7 @@ public class ReactExoplayerView extends FrameLayout implements
+                 new DefaultRenderersFactory(getContext())
+                         .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
+                         .setEnableDecoderFallback(true)
++                        .setMediaCodecSelector(buildDecoderModeSelector())
+                         .forceEnableMediaCodecAsynchronousQueueing();
+ 
+         DefaultMediaSourceFactory mediaSourceFactory;
+@@ -2213,6 +2217,48 @@ public class ReactExoplayerView extends FrameLayout implements
+         mProgressUpdateInterval = progressUpdateInterval;
+     }
+ 
++    public void setDecoderMode(final String decoderMode) {
++        if (decoderMode != null) {
++            this.decoderMode = decoderMode;
++        }
++    }
++
++    private MediaCodecSelector buildDecoderModeSelector() {
++        final String mode = decoderMode == null ? "auto" : decoderMode;
++        if ("auto".equals(mode)) {
++            return MediaCodecSelector.DEFAULT;
++        }
++        return (mimeType, requiresSecureDecoder, requiresTunnelingDecoder) -> {
++            List<MediaCodecInfo> infos = MediaCodecUtil.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder);
++            List<MediaCodecInfo> hardware = new ArrayList<>();
++            List<MediaCodecInfo> software = new ArrayList<>();
++            for (MediaCodecInfo info : infos) {
++                if (info.softwareOnly || !info.hardwareAccelerated) {
++                    software.add(info);
++                } else {
++                    hardware.add(info);
++                }
++            }
++            List<MediaCodecInfo> ordered = new ArrayList<>(infos.size());
++            if ("software".equals(mode)) {
++                ordered.addAll(software);
++                ordered.addAll(hardware);
++            } else {
++                ordered.addAll(hardware);
++                ordered.addAll(software);
++            }
++            StringBuilder order = new StringBuilder();
++            for (MediaCodecInfo info : ordered) {
++                if (order.length() > 0) {
++                    order.append(',');
++                }
++                order.append(info.name);
++            }
++            Log.i("XMVDecoder", "mode=" + mode + " mime=" + mimeType + " order=" + order);
++            return ordered;
++        };
++    }
++
+     public void setReportBandwidth(boolean reportBandwidth) {
+         mReportBandwidth = reportBandwidth;
+     }
+diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
+index b9e0656..e3a10f5 100644
+--- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
++++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
+@@ -39,6 +39,7 @@ class ReactExoplayerViewManager(private val config: ReactExoplayerConfig) : View
+         private const val PROP_PREVENTS_DISPLAY_SLEEP_DURING_VIDEO_PLAYBACK =
+             "preventsDisplaySleepDuringVideoPlayback"
+         private const val PROP_PROGRESS_UPDATE_INTERVAL = "progressUpdateInterval"
++        private const val PROP_DECODER_MODE = "decoderMode"
+         private const val PROP_REPORT_BANDWIDTH = "reportBandwidth"
+         private const val PROP_RATE = "rate"
+         private const val PROP_MAXIMUM_BIT_RATE = "maxBitRate"
+@@ -175,6 +176,11 @@ class ReactExoplayerViewManager(private val config: ReactExoplayerConfig) : View
+         videoView.setProgressUpdateInterval(progressUpdateInterval)
+     }
+ 
++    @ReactProp(name = PROP_DECODER_MODE, defaultString = "auto")
++    fun setDecoderMode(videoView: ReactExoplayerView, decoderMode: String?) {
++        videoView.setDecoderMode(decoderMode)
++    }
++
+     @ReactProp(name = PROP_REPORT_BANDWIDTH, defaultBoolean = false)
+     fun setReportBandwidth(videoView: ReactExoplayerView, reportBandwidth: Boolean) {
+         videoView.setReportBandwidth(reportBandwidth)
+diff --git a/node_modules/react-native-video/src/specs/VideoNativeComponent.ts b/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
+index 8af61eb..9df73c7 100644
+--- a/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
++++ b/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
+@@ -368,6 +368,7 @@ export interface VideoNativeProps extends ViewProps {
+   fullscreenAutorotate?: boolean;
+   fullscreenOrientation?: WithDefault<string, 'all'>;
+   progressUpdateInterval?: Float;
++  decoderMode?: string; // Android: auto | hardware | software
+   restoreUserInterfaceForPIPStopCompletionHandler?: boolean;
+   debug?: DebugConfig;
+   showNotificationControls?: WithDefault<boolean, false>; // Android, iOS
+diff --git a/node_modules/react-native-video/src/types/video.ts b/node_modules/react-native-video/src/types/video.ts
+index 19beae6..6d3f434 100644
+--- a/node_modules/react-native-video/src/types/video.ts
++++ b/node_modules/react-native-video/src/types/video.ts
+@@ -367,6 +367,8 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
+   preferredForwardBufferDuration?: number; // iOS
+   preventsDisplaySleepDuringVideoPlayback?: boolean;
+   progressUpdateInterval?: number;
++  /** Android decoder preference: auto (default) | hardware | software */
++  decoderMode?: 'auto' | 'hardware' | 'software';
+   rate?: number;
+   renderLoader?: ReactNode | ((arg0: ReactVideoRenderLoaderProps) => ReactNode);
+   repeat?: boolean;
