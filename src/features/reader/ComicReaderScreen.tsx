@@ -389,7 +389,7 @@ export default function ComicReaderScreen() {
             key={mode}
             ref={listRef}
             data={book.pages}
-            keyExtractor={(item, index) => `${index}-${item.streamId}`}
+            keyExtractor={(item, index) => `${index}-${item.name}`}
             renderItem={renderPage}
             horizontal={mode === 'horizontal'}
             pagingEnabled={mode === 'horizontal'}

@@ -161,6 +161,46 @@ class StreamingTest {
     }
 
     @Test
+    fun servesComicPagesThroughSingleBookResourceWithoutPerPageLimit() {
+        val content = "comic page content, 第1页!".repeat(100).toByteArray()
+        val deflatedZip = buildSingleEntryZip("001.jpg", content, deflated = true)
+        val zipFile = java.io.File(dir, "large.cbz").apply { writeBytes(deflatedZip) }
+        val page = ComicPageSpec(
+            name = "001.jpg",
+            mime = "image/jpeg",
+            localHeaderOffset = 0,
+            compressedSize = deflatedCompressedSize,
+            uncompressedSize = content.size.toLong(),
+            method = 8,
+        )
+        val info = manager.registerComic(
+            ProviderRef.Local(zipFile.absolutePath),
+            List(1100) { page },
+        )
+        assertEquals(1100, info.pageCount)
+        assertTrue(info.baseUrl.endsWith("/c/${info.id}"))
+
+        val full = get("${info.baseUrl}/1099")
+        assertEquals(200, full.first)
+        assertArrayEquals(content, full.third)
+
+        val part = get("${info.baseUrl}/1099", mapOf("Range" to "bytes=10-39"))
+        assertEquals(206, part.first)
+        assertArrayEquals(content.copyOfRange(10, 40), part.third)
+
+        val head = get("${info.baseUrl}/0", method = "HEAD")
+        assertEquals(200, head.first)
+        assertEquals(content.size.toString(), head.second["content-length"])
+
+        val outOfRange = get("${info.baseUrl}/1100")
+        assertEquals(404, outOfRange.first)
+
+        manager.release(listOf(info.id))
+        val released = get("${info.baseUrl}/0")
+        assertEquals(404, released.first)
+    }
+
+    @Test
     fun convertsSubtitleEncodingsToUtf8() {
         val text = "1\n00:00:01,000 --> 00:00:03,000\n你好，字幕！\n"
         val gbk = java.nio.charset.Charset.forName("GBK").let { cs ->

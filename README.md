@@ -19,14 +19,14 @@
 | 视频播放 | ExoPlayer（Media3 1.8，react-native-video 6.20.0）：流式 Range 播放、控制层、±10s、拖动、横竖屏、续播（>5s 且距结尾 >10s）、进度保存、错误重试 |
 | 解码方式 | 设置项 `自动 / 优先硬解 / 优先软解`，通过 `patch-package` 补丁透传到 Android `MediaCodecSelector`，`logcat -s XMVDecoder` 可查看候选顺序 |
 | 外挂字幕 | 同目录同名或带语言后缀（`srt/vtt/ass/ssa/ttml`）、自动转 UTF-8（BOM / 严格 UTF-8 / GB18030 / UTF-16）、播放器字幕面板（自动/关闭/指定轨道/未找到） |
-| 漫画阅读 | CBZ/ZIP 中央目录解析（Zip64、stored/deflate、UTF-8 文件名、加密/坏包/空包拒绝）、左右翻页/上下滚动、适应宽度/适应屏幕、点击区域、滑块跳页、续读（按页保存） |
+| 漫画阅读 | CBZ/ZIP 中央目录解析（Zip64、stored/deflate、UTF-8 文件名、加密/坏包/空包拒绝）、单本流资源 + 页 URL 按需解析本地头/解压（支持 700MB+ 与数千页）、左右翻页/上下滚动、适应宽度/适应屏幕、点击区域、滑块跳页、续读（按页保存） |
 | 主题与设置 | 深色/浅色/跟随系统（默认跟随系统；播放器与阅读器始终黑色沉浸）；阅读默认偏好；清除最近记录 |
 | 持久化 | AsyncStorage JSON（键 `xmv/v1/connections`、`xmv/v1/recents`、`xmv/v1/settings`）；最近记录上限 50，去重按 URI |
 
 ## 技术架构
 
 - **JS/TS**：`src/domain/` 纯领域逻辑（URI、媒体类型、ZIP 解析、流/字幕/漫画服务）；`src/data/` 与 `src/stores/`（Zustand + AsyncStorage）；`src/ui/` 设计系统与自绘 SVG 图标；`src/features/` 7 个页面；`src/navigation/` React Navigation 7 原生栈 + 底部页签。
-- **原生 Kotlin（`android/app/src/main/java/com/xmediaviewer/gateway/`）**：`MediaGateway` 原生模块（`list/stat/readRange/readRangesAt/testConnection/createStreams/releaseStreams/getLocalRoots/getStorageAccess/openStorageAccessSettings/setOrientation/getAppVersion`）；本地/SMB 随机读；`127.0.0.1` 回环 HTTP 流服务（Range/206/416/HEAD；ZIP stored/deflate 切片流式解压；字幕转码缓存）。
+- **原生 Kotlin（`android/app/src/main/java/com/xmediaviewer/gateway/`）**：`MediaGateway` 原生模块（`list/stat/readRange/readRangesAt/testConnection/createStreams/createComic/releaseStreams/getLocalRoots/getStorageAccess/openStorageAccessSettings/setOrientation/getAppVersion`）；本地/SMB 随机读；`127.0.0.1` 回环 HTTP 流服务（`/s/<id>` 普通流与 `/c/<bookId>/<index>` 漫画页；Range/206/416/HEAD；ZIP stored/deflate 切片流式解压；本地头懒解析缓存；字幕转码缓存）。
 - **补丁**：`patches/react-native-video+6.20.0.patch`（由 `npm postinstall` 自动应用）：解码方式 `decoderMode` + `XMVDecoder` 日志；Media3 1.8 侧载字幕以 `SubtitleExtractor` 提取为 `application/x-media3-cues` 并与主媒体合并（`src/types/video.ts`、`lib/types/video.d.ts`、`src/specs/VideoNativeComponent.ts` 同步补类型）。
 - **网络安全**：主清单 `network_security_config` 仅放行 `127.0.0.1/localhost` 明文；`src/debug` 清单额外仅对调试构建放行 `10.0.2.2:8081`（模拟器访问 Metro）。
 - **权限**：`READ_EXTERNAL_STORAGE`（≤API32）、`WRITE_EXTERNAL_STORAGE`（≤API28）、`MANAGE_EXTERNAL_STORAGE`、`ACCESS_NETWORK_STATE`；无权限时浏览页展示提示与"去授权"。

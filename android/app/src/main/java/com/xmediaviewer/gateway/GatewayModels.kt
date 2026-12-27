@@ -50,6 +50,17 @@ data class StreamRequest(
 
 data class StreamInfo(val id: String, val url: String, val size: Long)
 
+data class ComicPageSpec(
+    val name: String,
+    val mime: String,
+    val localHeaderOffset: Long,
+    val compressedSize: Long,
+    val uncompressedSize: Long,
+    val method: Int,
+)
+
+data class ComicBookInfo(val id: String, val baseUrl: String, val pageCount: Int)
+
 data class LocalRoot(val path: String, val kind: String)
 
 /** Path helpers shared by local and SMB sources. All returned paths are normalized. */

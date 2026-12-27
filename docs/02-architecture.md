@@ -94,11 +94,12 @@ interface StreamInfo { id: string; url: string; size: number }
 | --- | --- | --- |
 | `list(ref): Promise<DirEntry[]>` | 列出目录（本地/SMB 共享内） | `PERMISSION_DENIED` `NOT_FOUND` `SMB_*` `IO_ERROR` |
 | `stat(ref): Promise<{exists,isDirectory,size,mtime}>` | 文件/目录元信息（不存在时 `exists:false`） | 同上 |
-| `readRange(ref, offset, length): Promise<string>` | 读指定区间，返回 base64（仅用于 ZIP 目录/本地头，单次上限 8MiB） | `NOT_FOUND` `SMB_*` `IO_ERROR` |
-| `readRangesAt(ref, offsets[], length): Promise<string[]>` | 对同一文件按 `offsets` 数组批量读等长块（用于批量解析 ZIP 本地文件头 30B；单次长度上限 1MiB、批量上限 4096） | 同上 |
+| `readRange(ref, offset, length): Promise<string>` | 读指定区间，返回 base64（用于 ZIP 尾部/中央目录解析，单次上限 8MiB） | `NOT_FOUND` `SMB_*` `IO_ERROR` |
+| `readRangesAt(ref, offsets[], length): Promise<string[]>` | 对同一文件按 `offsets` 数组批量读等长块（接口保留，单次长度上限 1MiB、批量上限 4096；漫画主路径不再使用） | 同上 |
 | `testConnection(cfg: SmbConfig): Promise<{ok:true}>` | 建连 + 认证 + 共享存在 + 校验 `rootPath`（留空则共享根）为可列目录 | `SMB_UNREACHABLE` `SMB_AUTH_FAILED` `SMB_SHARE_NOT_FOUND` `SMB_ROOT_NOT_FOUND` |
 | `createStreams(reqs: StreamRequest[]): Promise<StreamInfo[]>` | 注册流资源，返回回环 URL；支持普通文件、ZIP 切片与 `textConversion:'auto-utf8'` 字幕转码 | `NOT_FOUND` `ARCHIVE_UNSUPPORTED_METHOD` `STREAM_FAILED` |
-| `releaseStreams(ids: string[])` | 注销资源 | — |
+| `createComic(source, pages): Promise<{id,baseUrl,pageCount}>` | 注册 1 个漫画 book 资源（pages 为 `{name,mime,localHeaderOffset,compressedSize,uncompressedSize,method}[]`），返回页面基地址 `/c/<id>`；不按页消耗流资源 | `ARCHIVE_EMPTY` `ARCHIVE_UNSUPPORTED_METHOD` `INVALID_ARGUMENT` `STREAM_FAILED` |
+| `releaseStreams(ids: string[])` | 注销资源（普通流或漫画 book；注销 book 后其全部页 URL 404） | — |
 | `getLocalRoots(): Promise<{path,kind}[]>` | 返回"内部存储（`storage`）/应用目录（`app`）"根路径 | — |
 | `getStorageAccess(): Promise<'granted'|'denied'>` | 是否具备所有文件访问权限 | — |
 | `openStorageAccessSettings()` | 跳系统"所有文件访问"授权页 | — |
@@ -113,25 +114,26 @@ interface StreamInfo { id: string; url: string; size: number }
 ### 3.4 阶段 2 实现口径补充
 
 - 方法命名以 3.2 表为准：`readRangesAt(ref, offsets[], length)` 取代初版设想的 `readRanges(ref, offset, length, count)`；`getLocalRoots()` 实际返回 `{path, kind:'storage'|'app'}[]`；`testConnection` 成功返回 `null`（Promise resolve），失败按上表 reject。
-- **SMB 连接池**：键 = `host|port|username|anonymous|share|sha256(password)`；复用前校验 `connection.isConnected && share.isConnected`；读取时遇到 `SMBRuntimeException`（如 “DiskShare has already been closed”）/网络会话过期状态码视为传输失败，仅驱逐当前失效 holder 并重建连接重试一次（幂等只读操作）。
+- **SMB 连接池**：键 = `host|port|domain|username|anonymous|share|sha256(password)`（`域\用户名` 解析后 domain/user 分开）；复用前校验 `connection.isConnected && share.isConnected`；读取时遇到 `SMBRuntimeException`（如 “DiskShare has already been closed”）/网络会话过期状态码视为传输失败，仅驱逐当前失效 holder 并重建连接重试一次（幂等只读操作）。
+- **漫画流资源（大文件修复）**：`openComic` 不再调用 `readRangesAt` 预读全部本地头，也不再为每页调用 `createStreams`；改为 `createComic(source, pages)` 注册 **1 个 book 资源**，页 URL 稳定为 `http://127.0.0.1:<port>/c/<bookId>/<index>`。原生首次请求某页时才打开源文件读取 30B 本地头、计算并缓存 `dataOffset`（校验签名/边界），随后按页流式解压/范围输出；`releaseStreams([bookId])` 一次释放。由此移除 1024 个流/4096 个批量头/全量 SMB 往返对漫画的限制。
 - **侧载字幕（react-native-video 6.20.0 + Media3 1.8 补丁）**：Media3 1.8 的 `TextRenderer` 默认关闭旧解码路径，而 `ProgressiveMediaSource`/DASH 等具体 Factory 不会合并 `MediaItem.subtitleConfigurations`。补丁在 `ReactExoplayerView#buildMediaSource` 中将侧载字幕构造成 `ProgressiveMediaSource(SubtitleExtractor(DefaultSubtitleParserFactory))`，在提取阶段解析为 `application/x-media3-cues` 后与主媒体 `MergingMediaSource` 合并；播放器侧监听 `onTextTracks` 获得平铺索引（`index/title/language`），优先以 `selectedTextTrack={type:'index', value}` 选择，避免初始 `title` 选择与轨道准备竞态；`source.textTracks` 在首次挂载 `<Video>` 前随字幕发现结果一起传入，避免 source 变化触发重载。仅解码方式补丁与上述字幕修复合并在 `patches/react-native-video+6.20.0.patch`（同时更新 `src/types/video.ts`、`lib/types/video.d.ts`、`src/specs/VideoNativeComponent.ts` 类型）。
 - **Debug 构建清单**：`android/app/src/debug/AndroidManifest.xml` + `network_security_config_debug.xml` 仅对 debug 构建额外放行 `10.0.2.2:8081`（模拟器访问宿主机 Metro），release/主清单仍只允许 `127.0.0.1`/`localhost` 明文。
 - **浏览器返回键**：硬件返回键注册在 `useFocusEffect` 内，仅当 Browser 页面处于焦点时拦截，避免在 Player/ComicReader 播放时误改底层浏览路径；页面返回按钮/根边界退出走 `navigation.goBack()`。
 
 ## 4. 回环流服务（Loopback Stream Server）
 
-- 绑定 `127.0.0.1:0`（系统分配端口），仅本机可访问；路径 `/s/<uuid>/<name>`，token 随机不可枚举。
+- 绑定 `127.0.0.1:0`（系统分配端口），仅本机可访问；路径 `/s/<uuid>/<name>`（普通流）与 `/c/<bookId>/<pageIndex>`（漫画页），token 随机不可枚举。
 - 请求解析：GET / HEAD；限制请求头 16KB、读超时；`Connection: close`，线程池（daemon）处理并发。
 - 响应：
   - 无 `Range` → `200`，`Content-Length`、`Accept-Ranges: bytes`、`Content-Type`。
   - `Range: bytes=start-end` → `206` + `Content-Range: bytes start-end/size`；非法范围 → `416`（`Content-Range: bytes */size`）。
   - `HEAD` 不带 body。
-- 数据源三类：
+- 数据源四类：
   1. 本地文件：`RandomAccessFile.seek(start)` 分块（64KB）输出。
   2. SMB 文件：复用连接池（键 = 连接参数哈希），复用前检查连接/共享存活（失效则驱逐重建一次），每次请求打开/关闭文件句柄，`File.read(buf, offset, len)` 分块读（64KB 块，带超时）。
-  3. 归档条目：按 `ArchiveSlice` 从源读取压缩数据（stored 直接拷贝；deflate 用 `Inflater(true)`），输出解压后字节；Range 通过在解压流上跳过 `start` 字节实现（图片场景通常无 Range）。
-  4. 字幕转码资源（`textConversion:'auto-utf8'`）：注册时或首次请求时读取整个字幕文件（上限 4MiB），按 BOM → 严格 UTF-8 解码 → GB18030 顺序探测编码并转为 UTF-8 字节缓存（内存），后续按普通字节流提供（含 Range/HEAD）。探测失败回退 UTF-8 原字节，交给 ExoPlayer 解析；解析失败不影响视频。
-- 资源生命周期：`createStreams` 注册（仅元数据，不持有句柄），`releaseStreams` 注销；注册表容量上限 1024，超限拒绝并提示。视频退出/漫画退出必须释放。
+  3. 归档条目：按 `ArchiveSlice` 从源读取压缩数据（stored 直接拷贝；deflate 用 `Inflater(true)`），输出解压后字节；Range 通过在解压流上跳过 `start` 字节实现（图片场景通常无 Range）。漫画页由 book 资源在首次 GET 时懒解析本地头得到 `ArchiveSlice`，并缓存 `dataOffset`。
+  4. 字幕转码资源（`textConversion:'auto-utf8'`）：注册时读取整个字幕文件（上限 4MiB），按 BOM → 严格 UTF-8 解码 → GB18030 顺序探测编码并转为 UTF-8 字节缓存（内存），后续按普通字节流提供（含 Range/HEAD）。探测失败回退 UTF-8 原字节，交给 ExoPlayer 解析；解析失败不影响视频。
+- 资源生命周期：`createStreams` 注册（仅元数据，不持有句柄），`createComic` 注册 1 个 book（页描述元数据，不持有句柄），`releaseStreams` 注销；普通注册表与 book 总数上限 1024 个资源，超限拒绝并提示（book 内的页数不占资源名额）。视频退出/漫画退出必须释放。
 - 内存：永远流式分块输出，不整文件/整页进 Java 堆（deflate 使用流式 Inflater，最多 64KB 块）。
 
 ```mermaid
@@ -156,9 +158,9 @@ sequenceDiagram
 1. 尾部读取 `min(size, 65557)` 字节定位 EOCD（`0x06054b50`），校验注释长度；若字段为哨兵值（`0xFFFF/0xFFFFFFFF`）则解析 Zip64 EOCD Locator + Zip64 EOCD。
 2. 分块读取中央目录（每次 ≤ 4MiB），遍历文件头（`0x02014b50`）：名称、通用标志（加密位 bit0 / UTF-8 位 bit11）、压缩方式、压缩/原始大小、本地头偏移；解析 Zip64 扩展字段（`0x0001`）。
 3. 过滤：跳过目录、`__MACOSX/`、任意路径段以 `.` 开头（隐藏/资源分支）；仅保留图片扩展名 `jpg jpeg png webp`；自然排序（数字按数值比较，大小写不敏感）。
-4. 批量读取每个保留条目的本地文件头（30 字节）计算 `dataOffset = localHeaderOffset + 30 + nameLen + extraLen`。
-5. 校验：加密（标志 bit0）→ `ARCHIVE_ENCRYPTED`；压缩方式非 0/8 → `ARCHIVE_UNSUPPORTED_METHOD`；无图片 → `ARCHIVE_EMPTY`。
-6. 页面流：`createStreams(pages.map → {source, archive:{dataOffset, compressedSize, uncompressedSize, method}, mime})`。
+4. 不再预读全部本地头：只向 `createComic` 传递每页 `{localHeaderOffset, compressedSize, uncompressedSize, method, name, mime}`；原生在首次请求某页的 `/c/<bookId>/<index>` 时读取该页本地文件头（30 字节）校验签名并计算 `dataOffset = localHeaderOffset + 30 + nameLen + extraLen`，缓存后按需解压。单页本地头损坏会在该页请求时暴露，不会阻塞整个归档打开。
+5. 校验：加密（标志 bit0）→ `ARCHIVE_ENCRYPTED`；压缩方式非 0/8 → `ARCHIVE_UNSUPPORTED_METHOD`；无图片 → `ARCHIVE_EMPTY`；JS 侧校验偏移/大小基本边界，原生校验本地头签名与数据边界。
+6. 页面流：`createComic(source, pages)` 注册单本资源，生成稳定页 URL `.../c/<bookId>/<index>`；页面图片由 Fresco 按需请求，HTTP 200/206/HEAD 与普通流一致。
 7. 文件名编码：优先 UTF-8；`fflate.strFromU8` 解码。非 UTF-8 的 GBK 旧包暂不支持（文档记录，迭代可加原生转码）。
 
 ## 6. 数据模型与持久化

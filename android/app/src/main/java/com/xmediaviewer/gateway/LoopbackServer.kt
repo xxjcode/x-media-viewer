@@ -20,8 +20,15 @@ class LoopbackServer(private val access: Access) {
     interface Access {
         fun lookup(id: String): StreamResource?
 
+        fun lookupComicPage(bookId: String, pageIndex: Int): StreamResource? = null
+
         @Throws(IOException::class)
         fun openBody(resource: StreamResource, start: Long, endInclusive: Long): BodyStream
+    }
+
+    private sealed interface StreamTarget {
+        data class Stream(val id: String) : StreamTarget
+        data class ComicPage(val bookId: String, val pageIndex: Int) : StreamTarget
     }
 
     @Volatile
@@ -105,8 +112,11 @@ class LoopbackServer(private val access: Access) {
                 return
             }
 
-            val id = parseId(parts[1]) ?: return respondText(output, 404, "Not Found")
-            val resource = access.lookup(id) ?: return respondText(output, 404, "Not Found")
+            val target = parseTarget(parts[1]) ?: return respondText(output, 404, "Not Found")
+            val resource = when (target) {
+                is StreamTarget.Stream -> access.lookup(target.id)
+                is StreamTarget.ComicPage -> access.lookupComicPage(target.bookId, target.pageIndex)
+            } ?: return respondText(output, 404, "Not Found")
 
             if (resource.size <= 0) {
                 val head = buildString {
@@ -203,17 +213,36 @@ class LoopbackServer(private val access: Access) {
         output.flush()
     }
 
-    private fun parseId(target: String): String? {
+    private fun parseTarget(target: String): StreamTarget? {
         val path = target.substringBefore('?')
-        if (!path.startsWith("/s/")) return null
-        val rest = path.substring(3)
-        val id = rest.substringBefore('/')
-        if (id.length < 8 || id.length > 64) return null
+        if (path.startsWith("/s/")) {
+            val rest = path.substring(3)
+            val id = rest.substringBefore('/')
+            return if (isValidId(id)) StreamTarget.Stream(id) else null
+        }
+        if (path.startsWith("/c/")) {
+            val rest = path.substring(3)
+            val slash = rest.indexOf('/')
+            if (slash <= 0) return null
+            val id = rest.substring(0, slash)
+            val indexPart = rest.substring(slash + 1)
+            if (!isValidId(id)) return null
+            if (indexPart.isEmpty() || indexPart.length > 9 || indexPart.any { it !in '0'..'9' }) {
+                return null
+            }
+            val pageIndex = indexPart.toIntOrNull() ?: return null
+            return StreamTarget.ComicPage(id, pageIndex)
+        }
+        return null
+    }
+
+    private fun isValidId(id: String): Boolean {
+        if (id.length < 8 || id.length > 64) return false
         for (ch in id) {
             val ok = ch in '0'..'9' || ch in 'a'..'f' || ch in 'A'..'F' || ch == '-'
-            if (!ok) return null
+            if (!ok) return false
         }
-        return id
+        return true
     }
 
     private fun readLine(input: BufferedInputStream, maxLength: Int): String? {

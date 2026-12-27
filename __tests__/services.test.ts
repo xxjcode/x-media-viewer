@@ -14,6 +14,7 @@ jest.mock('../src/native/gateway', () => ({
     readRange: jest.fn(),
     readRangesAt: jest.fn(),
     createStreams: jest.fn(),
+    createComic: jest.fn(),
     releaseStreams: jest.fn(),
     testConnection: jest.fn(),
     getLocalRoots: jest.fn(),
@@ -52,6 +53,11 @@ function mockZip(buffer: Uint8Array): void {
       size: request.archive?.uncompressedSize ?? 0,
     })),
   );
+  mocked.createComic.mockImplementation(async (_source, pages) => ({
+    id: 'comic-book-0',
+    baseUrl: 'http://127.0.0.1:9999/c/comic-book-0',
+    pageCount: pages.length,
+  }));
 }
 
 describe('listDirectory', () => {
@@ -111,15 +117,23 @@ describe('openComic', () => {
       'page2.jpg',
       'page10.jpg',
     ]);
-    expect(comic.streamIds).toEqual(['stream-0', 'stream-1', 'stream-2']);
-    const requests = mocked.createStreams.mock.calls[0][0];
-    expect(requests).toHaveLength(3);
-    for (const request of requests) {
-      expect(request.source).toEqual(ref);
-      expect(request.archive?.method).toBe(8);
-      expect(request.archive?.uncompressedSize).toBeGreaterThan(0);
-      expect(request.mime).toBe('image/jpeg');
+    expect(comic.pages.map(page => page.url)).toEqual([
+      'http://127.0.0.1:9999/c/comic-book-0/0',
+      'http://127.0.0.1:9999/c/comic-book-0/1',
+      'http://127.0.0.1:9999/c/comic-book-0/2',
+    ]);
+    expect(comic.streamIds).toEqual(['comic-book-0']);
+    const [source, pages] = mocked.createComic.mock.calls[0];
+    expect(source).toEqual(ref);
+    expect(pages).toHaveLength(3);
+    for (const page of pages) {
+      expect(page.method).toBe(8);
+      expect(page.uncompressedSize).toBeGreaterThan(0);
+      expect(page.localHeaderOffset).toBeGreaterThanOrEqual(0);
+      expect(page.mime).toBe('image/jpeg');
     }
+    expect(mocked.createStreams).not.toHaveBeenCalled();
+    expect(mocked.readRangesAt).not.toHaveBeenCalled();
   });
 
   it('supports stored entries', async () => {
@@ -130,7 +144,7 @@ describe('openComic', () => {
       'a.cbz',
     );
     expect(comic.pages).toHaveLength(1);
-    expect(mocked.createStreams.mock.calls[0][0][0].archive?.method).toBe(0);
+    expect(mocked.createComic.mock.calls[0][1][0].method).toBe(0);
   });
 
   it('maps archive failures to stable codes', async () => {

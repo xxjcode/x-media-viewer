@@ -29,10 +29,11 @@
    - 备选：TurboModule codegen——收益（类型生成/性能）对当前调用频率无实质影响，先沿用新架构互操作层（基线构建已通过）；若运行时互操作层不可用则切换 codegen 规格。
 
 3. **回环 HTTP 流服务统一承载字节**
-   - `createStreams(requests[])` 注册资源（本地文件 / SMB 文件 / ZIP 条目切片），返回 `http://127.0.0.1:<随机端口>/s/<uuid>/<name>`。
+   - `createStreams(requests[])` 注册普通流资源（本地文件 / SMB 文件 / ZIP 条目切片），返回 `http://127.0.0.1:<随机端口>/s/<uuid>/<name>`。
+   - `createComic(source, pages)` 为漫画注册 1 个 book 资源，页面 URL 为 `http://127.0.0.1:<随机端口>/c/<bookId>/<index>`；原生首次请求某页时读取 30B 本地头计算 `dataOffset` 并缓存，再流式解压/输出，避免为每页预注册流资源与一次性预读全部本地头（大归档 700MB+/数千页无压力）。
    - 支持 GET/HEAD、`Range`→206、非法范围→416、`Accept-Ranges: bytes`、`Connection: close`；64KB–256KB 分块写出。
    - 本地用 `RandomAccessFile`，SMB 用 smbj `File.read(buf, offset, len)`，ZIP 用流式 `Inflater(true)`（stored 直接读，deflate 解压；范围读取按解压流跳过）。
-   - 离开页面 `releaseStreams(ids)`；注册表最多 1024 条。
+   - 离开页面 `releaseStreams(ids)`；普通流与 book 总数最多 1024 个资源（book 内的页不占名额）。
    - 备选：ExoPlayer 自定义 SMB DataSource（需改 react-native-video 原生代码，漫画侧仍要另做）；JS 读字节再 base64——被否决（性能/内存不可接受）。
 
 4. **SMB 客户端 smbj 0.14.0**
@@ -41,10 +42,10 @@
    - 备选：jcifs-ng（依赖更重、API 较旧）；系统挂载（需 root/VpnService，不可行）。
 
 5. **ZIP 解析在 JS、内容解压读在原生**
-   - JS：读尾部 EOCD（含注释）、Zip64 EOCD/Locator、中央目录、本地文件头偏移（`readRange` / `readRanges` 批量），产出页面切片 `{dataOffset, compressedSize, uncompressedSize, method}`。
+   - JS：读尾部 EOCD（含注释）、Zip64 EOCD/Locator、中央目录，产出页面描述 `{name, mime, localHeaderOffset, compressedSize, uncompressedSize, method}`；不预读全部本地头（本地头由原生在首次请求该页时读取 30B 解析并缓存）。
    - 过滤目录、`__MACOSX/`、隐藏项、非图片扩展名；自然排序；加密或非 0/8 压缩方法直接报错。
    - 文件名 UTF-8 解码（fflate `strFromU8`）；非 UTF-8 旧 GBK 包暂不支持（迭代项）。
-   - 原生只做切片解压与 Range 输出。
+   - 原生只做本地头解析、切片解压与 Range 输出。
 
 6. **SMB 连接模型含可选根路径**
    - `SmbConnection = {id, name, host, port=445, share, rootPath='', username='', password='', anonymous, createdAt, updatedAt}`。
@@ -97,7 +98,7 @@
 - [模拟器软件解码性能有限] → 选低分辨率/低码率样本确保可播放；验证指标为播放进度推进与 seek 响应，不做帧率考核。
 - [GBK 编码旧 zip 乱码] → 文档声明限制与后续原生转码路径。
 - [凭据明文存 AsyncStorage] → 仅应用私有目录、不出现在日志/URL；预留 CredentialVault 加密接口。
-- [ZIP 中央目录/本地头读取在 SMB 上多次往返] → `readRanges` 单句柄批量读；页面流延迟创建前先解析全部页面切片（数百页内可接受），后续可并行化。
+- [大漫画在 SMB 上打开失败或被页数限制] → 单本 book 资源 + 页 URL 稳定 + 本地头懒解析/缓存；不再按页注册流（原 1024 上限）或批量读全部本地头（原 4096 上限）。
 - [patch-package 补丁与依赖升级/新架构 codegen 冲突] → 锁定 `react-native-video@6.20.0`；`postinstall` 应用补丁并在 `tsc`/Gradle 构建中验证；升级前重验补丁上下文与三模式实测。
 - [浅色主题对比度不足或遗漏硬编码颜色] → 全部界面颜色只走主题 token（禁止直接写死 hex）；深/浅两套均截图核对。
 - [设备缺少某类解码器导致"优先软解/硬解"不可用] → 模式均为"优先"并保留另一类回退；设置页文案明确不含第三方软解库；三模式均用模拟器实测与 logcat 佐证。

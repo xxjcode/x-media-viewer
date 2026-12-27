@@ -3,6 +3,8 @@ import {NativeModules} from 'react-native';
 
 import {AppError, toAppError} from '../domain/errors';
 import type {
+  ComicBookInfo,
+  ComicPageSpec,
   DirEntry,
   LocalRoot,
   ProviderRef,
@@ -19,6 +21,7 @@ interface MediaGatewayNative {
   readRangesAt(ref: ProviderRef, offsets: number[], length: number): Promise<string[]>;
   testConnection(cfg: SmbConfig): Promise<null>;
   createStreams(reqs: StreamRequest[]): Promise<StreamInfo[]>;
+  createComic(source: ProviderRef, pages: ComicPageSpec[]): Promise<ComicBookInfo>;
   releaseStreams(ids: string[]): Promise<null>;
   getLocalRoots(): Promise<LocalRoot[]>;
   getStorageAccess(): Promise<'granted' | 'denied'>;
@@ -105,6 +108,8 @@ export const gateway = {
   },
   createStreams: (reqs: StreamRequest[]): Promise<StreamInfo[]> =>
     invoke(mod => mod.createStreams(reqs)),
+  createComic: (source: ProviderRef, pages: ComicPageSpec[]): Promise<ComicBookInfo> =>
+    invoke(mod => mod.createComic(source, pages)),
   releaseStreams: async (ids: string[]): Promise<void> => {
     if (ids.length === 0) {
       return;

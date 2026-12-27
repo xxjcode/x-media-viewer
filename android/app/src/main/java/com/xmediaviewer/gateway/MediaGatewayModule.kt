@@ -136,6 +136,31 @@ class MediaGatewayModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun createComic(source: ReadableMap, pages: ReadableArray, promise: Promise) = runAsync(promise) {
+        val parsedSource = parseProviderRef(source)
+        val list = ArrayList<ComicPageSpec>(pages.size())
+        for (i in 0 until pages.size()) {
+            val page = pages.getMap(i) ?: throw GatewayException("INVALID_ARGUMENT", "漫画页参数为空")
+            list.add(
+                ComicPageSpec(
+                    name = page.str("name"),
+                    mime = page.str("mime").ifBlank { "application/octet-stream" },
+                    localHeaderOffset = page.requiredNumber("localHeaderOffset").toLong(),
+                    compressedSize = page.requiredNumber("compressedSize").toLong(),
+                    uncompressedSize = page.requiredNumber("uncompressedSize").toLong(),
+                    method = page.requiredNumber("method").toInt(),
+                )
+            )
+        }
+        val info = streamManager.registerComic(parsedSource, list)
+        Arguments.createMap().apply {
+            putString("id", info.id)
+            putString("baseUrl", info.baseUrl)
+            putInt("pageCount", info.pageCount)
+        }
+    }
+
+    @ReactMethod
     fun releaseStreams(ids: ReadableArray, promise: Promise) = runAsync(promise) {
         val list = ArrayList<String>(ids.size())
         for (i in 0 until ids.size()) {

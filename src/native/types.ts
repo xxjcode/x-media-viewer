@@ -58,6 +58,21 @@ export interface StreamInfo {
   size: number;
 }
 
+export interface ComicPageSpec {
+  name: string;
+  mime: string;
+  localHeaderOffset: number;
+  compressedSize: number;
+  uncompressedSize: number;
+  method: number;
+}
+
+export interface ComicBookInfo {
+  id: string;
+  baseUrl: string;
+  pageCount: number;
+}
+
 export interface LocalRoot {
   path: string;
   kind: 'storage' | 'app';

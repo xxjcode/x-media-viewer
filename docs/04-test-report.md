@@ -26,7 +26,7 @@
 | TypeScript | `npx tsc --noEmit` | 通过（0 error） |
 | ESLint | `npx eslint App.tsx src __tests__ jest.setup.js` | 通过（0 error；178 warnings：`no-inline-styles` 151、`no-void` 16、`no-bitwise` 8、`react/no-unstable-nested-components` 2、`no-shadow` 1） |
 | Jest | `npx jest --silent` | 4 suites / **29 tests passed** |
-| Kotlin JVM 单测 | `./gradlew :app:testDebugUnitTest` | `HttpRangeTest` 3 + `StreamingTest` 5 + `SmbIdentityTest` 5 = **13 tests passed** |
+| Kotlin JVM 单测 | `./gradlew :app:testDebugUnitTest` | `HttpRangeTest` 3 + `StreamingTest` 6 + `SmbIdentityTest` 5 = **14 tests passed** |
 | Debug 构建 | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL；APK `android/app/build/outputs/apk/debug/app-debug.apk`（约 176 MB，含调试符号） |
 | Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL（10m 7s，282 tasks；4 个 ABI；产物 `android/app/build/outputs/apk/release/app-release.apk` 约 78 MB，模板 debug keystore 签名）；`adb install -r` 后**无需 Metro**独立启动，首页/播放/主题跟随均正常 |
 | OpenSpec | `openspec validate --all` | `change/deliver-mvp` 通过（1 passed, 0 failed） |
@@ -34,7 +34,7 @@
 
 Jest 覆盖：`location.test.ts`（URI 编解码、中文/空格、路径规范化与越界、自然排序、媒体类型、字幕语言与格式、大小/时长格式化）、`zip.test.ts`（字幕同目录匹配、普通/存储/deflate/目录/Zip64/截断/随机字节 ZIP 目录解析）、`services.test.ts`（目录过滤排序、漫画筛选/自然排序/归档切片/stored/错误码、字幕发现与 SMB 父路径、失败静默）、`stores.test.ts`（设置/连接/最近记录持久化、损坏 JSON 回落、校验、去重/上限/进度）。
 
-Kotlin JVM 覆盖：`HttpRangeTest`（Range 解析、非法/越界、无 Range 回退）；`StreamingTest`（本地 Range 200/206/416/HEAD、404、stored/deflate 归档切片 Range、GBK/UTF-8 BOM/UTF-16LE/UTF-16BE → UTF-8 转码、release 后 404）；`SmbIdentityTest`（Windows/NAS 账号 `域\用户名`、`MicrosoftAccount\邮箱`、`.\本地用户` 与异常反斜杠输入的解析）。
+Kotlin JVM 覆盖：`HttpRangeTest`（Range 解析、非法/越界、无 Range 回退）；`StreamingTest`（本地 Range 200/206/416/HEAD、404、stored/deflate 归档切片 Range、GBK/UTF-8 BOM/UTF-16LE/UTF-16BE → UTF-8 转码、release 后 404、**单本漫画资源 1100 页无按页上限且 `/c/<bookId>/<index>` 懒解析本地头并支持 Range/HEAD/释放后 404**）；`SmbIdentityTest`（Windows/NAS 账号 `域\用户名`、`MicrosoftAccount\邮箱`、`.\本地用户` 与异常反斜杠输入的解析）。
 
 ## 3. 测试夹具与 SMB 服务
 
@@ -166,6 +166,7 @@ OpenSpec 能力映射：`app-shell` → A1–A6；`media-library` → B1/B5/B6�
 | 漫画切换"适应屏幕/宽度"后滚动位置错位 | 纵向模式页高改变但未重新对齐当前页 | 模式/适配变化后 `scrollToIndex` 当前页 |
 | 编辑 SMB 表单底部"删除连接"被挤出 | 底部按钮与删除链接同行 | 底部改为按钮行 + 居中删除链接两行布局 |
 | 列表行与设计稿不一致/重复页码 | 骨架样式与背景未统一；阅读器底部重复页码文本 | 卡片行补 `surface/border`；移除重复文本 |
+| SMB 打开较大漫画失败（约 700MB，实测 1200 页） | 原实现打开时用 `readRangesAt` 预读全部本地头（批量上限 4096），并为每页调用 `createStreams` 注册流（上限 1024），大归档超限失败且 SMB 往返过多 | 改为 `createComic` 注册 1 个 book 资源，页地址稳定为 `/c/<bookId>/<index>`；原生首次请求该页时懒读 30B 本地头计算/缓存 `dataOffset`，按需解压；移除按页流与批量头上限。JVM 单测覆盖 1100 页；700MB/1200 页归档在本地与 impacket SMB 实测打开并跳到第 1183 页成功（回归截图按用户要求未提交） |
 
 ## 7. 复现步骤（摘要）
 
@@ -193,6 +194,7 @@ adb -s emulator-5554 shell am start -n com.xmediaviewer/.MainActivity
 | 空闲后首次 SMB 操作延迟 | 连接被服务端断开后需重连，首次打开可能多 1–2s（模拟器环境 impacket 重连偶发接近 10s） | 已保证自动恢复不报错；如需可后续加心跳保活 |
 | 硬件/软解偏好 | 在 x86_64 模拟器验证的是 `MediaCodecSelector` 候选顺序与回退候选集合，未在真机测量硬/软解性能差异 | 真机上用 `logcat -s XMVDecoder` 确认候选顺序与最终选择 |
 | 大文件/高码率/长视频 | 播放验证使用 10s 的小体积视频与 54s 屏幕录制片段；未做大文件、4K、HDR、长时间连续播放压力/内存测试 | 流式分块与 Range 已按设计实现；建议用真实 NAS 大文件补充验证 |
+| 超大漫画（>700MB / 数千页 / >4GB Zip64） | 已覆盖 700MB、1200 页归档（含 700MB 填充偏移）在本地与 impacket SMB 上打开与跳页；未在真实大页数/多 GB 归档上长时间连续翻页，也未在真实品牌 NAS 上测；单页本地头损坏会延迟到该页请求时暴露 | 单本资源 + 懒解析本地头/按需解压；继续用真实大归档复测，必要时再加页级错误提示/缓存优化 |
 | 字幕类型细节 | 目视验证了 ASS 默认字幕与 GBK SRT 渲染、面板 7 轨切换/关闭；UTF-16/VTT/TTML 的转码与建流由 JVM/Jest 覆盖并出现在轨道列表，未逐条目视渲染效果；ASS 高级特效依赖 Media3 SSA 解析能力 | 如需逐格式确认可补充目视截图 |
 | Zip64 与数据描述符 | 由 `zip.test.ts` 合成夹具覆盖解析；未在 UI 上实际打开 Zip64 大包（生成脚本仅生成标准 ZIP） | 用真实大 CBZ 补充验证 |
 | 漫画格式 | 仅 ZIP/CBZ；不支持 RAR/CBR、7z、文件夹图片序列、双页/切边（PRD 非目标/迭代） | 后续 OpenSpec change |
@@ -205,5 +207,5 @@ adb -s emulator-5554 shell am start -n com.xmediaviewer/.MainActivity
 ## 9. 结论与审核建议
 
 - 阶段 2 实现与阶段 3 自动化/端到端验证已完成，主链路（本地/SMB × 视频/漫画/字幕/设置/主题/权限）与异常链路均按预期工作，自动化检查全绿。
-- 证据：36 张模拟器截图（`docs/screenshots/`）、`XMVDecoder` / `onTextTracks` / SMB 错误日志、Jest 29 项与 Kotlin JVM 13 项测试、Debug/Release 构建（Release 独立包安装冒烟通过）、OpenSpec 校验。
+- 证据：36 张模拟器截图（`docs/screenshots/`）、`XMVDecoder` / `onTextTracks` / SMB 错误日志、Jest 29 项与 Kotlin JVM 14 项测试、Debug/Release 构建（Release 独立包安装冒烟通过）、OpenSpec 校验；补充验证：700MB/1200 页 CBZ 本地与 SMB 打开及跳至第 1183 页通过（回归截图未入库，按用户要求）。
 - 请审核本报告与截图；审核通过后按流程执行 `openspec archive deliver-mvp` 并收尾（停止临时服务、清理 `/tmp` 测试环境已在本次交付前完成）。

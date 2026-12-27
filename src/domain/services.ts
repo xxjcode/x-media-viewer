@@ -1,5 +1,10 @@
 import {gateway} from '../native/gateway';
-import type {ProviderRef, StreamInfo, StreamRequest} from '../native/types';
+import type {
+  ComicPageSpec,
+  ProviderRef,
+  StreamInfo,
+  StreamRequest,
+} from '../native/types';
 import {AppError} from './errors';
 import {
   baseName,
@@ -19,7 +24,7 @@ import {
   type FileKind,
 } from './mediaTypes';
 import {matchSubtitleCandidates} from './subtitles';
-import {parseZipDirectory, type ZipEntry} from './zip';
+import {parseZipDirectory} from './zip';
 
 export interface BrowseEntry {
   name: string;
@@ -132,7 +137,6 @@ export async function discoverSubtitles(
 export interface ComicPage {
   name: string;
   url: string;
-  streamId: string;
 }
 
 export interface ComicBook {
@@ -180,59 +184,38 @@ export async function openComic(
     throw new AppError('ARCHIVE_EMPTY');
   }
 
-  const headers = await gateway.readRangesAt(
-    fileRef,
-    images.map(entry => entry.localHeaderOffset),
-    30,
-  );
-
-  const requests: StreamRequest[] = [];
-  for (let i = 0; i < images.length; i++) {
-    const entry: ZipEntry = images[i];
-    const header = headers[i];
-    if (!header || header.length < 30) {
-      throw new AppError('ARCHIVE_INVALID');
-    }
-    const view = new DataView(header.buffer, header.byteOffset, 30);
-    if (view.getUint32(0, true) !== 0x04034b50) {
-      throw new AppError('ARCHIVE_INVALID');
-    }
-    const nameLength = view.getUint16(26, true);
-    const extraLength = view.getUint16(28, true);
-    const dataOffset = entry.localHeaderOffset + 30 + nameLength + extraLength;
+  // Register a single book resource. Page URLs are stable and the native side
+  // resolves local headers / decompresses each page only when it is requested,
+  // so large archives (700MB+, thousands of pages) are not limited by a
+  // per-page stream cap or a bulk header read.
+  const pageSpecs: ComicPageSpec[] = [];
+  for (const entry of images) {
     if (entry.method !== 0 && entry.method !== 8) {
       throw new AppError('ARCHIVE_UNSUPPORTED_METHOD');
     }
     if (
-      dataOffset + entry.compressedSize > stat.size ||
+      entry.localHeaderOffset < 0 ||
+      entry.localHeaderOffset + 30 > stat.size ||
+      entry.compressedSize < 0 ||
+      entry.uncompressedSize < 0 ||
       (entry.method === 0 && entry.compressedSize < entry.uncompressedSize)
     ) {
       throw new AppError('ARCHIVE_INVALID');
     }
-    requests.push({
-      source: fileRef,
+    pageSpecs.push({
+      name: baseName(entry.name.replace(/\\/g, '/')),
       mime: imageMime(entry.name),
-      name: baseName(entry.name),
-      archive: {
-        dataOffset,
-        compressedSize: entry.compressedSize,
-        uncompressedSize: entry.uncompressedSize,
-        method: entry.method,
-      },
+      localHeaderOffset: entry.localHeaderOffset,
+      compressedSize: entry.compressedSize,
+      uncompressedSize: entry.uncompressedSize,
+      method: entry.method,
     });
   }
 
-  const streams = await gateway.createStreams(requests);
-  const pages: ComicPage[] = [];
-  const streamIds: string[] = [];
-  for (let i = 0; i < streams.length; i++) {
-    const stream = streams[i];
-    streamIds.push(stream.id);
-    pages.push({
-      name: baseName(images[i].name.replace(/\\/g, '/')),
-      url: stream.url,
-      streamId: stream.id,
-    });
-  }
-  return {title: stemName(fileName), pages, streamIds};
+  const book = await gateway.createComic(fileRef, pageSpecs);
+  const pages: ComicPage[] = pageSpecs.map((page, index) => ({
+    name: page.name,
+    url: `${book.baseUrl}/${index}`,
+  }));
+  return {title: stemName(fileName), pages, streamIds: [book.id]};
 }
