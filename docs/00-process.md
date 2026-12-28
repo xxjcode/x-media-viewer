@@ -3,7 +3,7 @@
 > 项目：XMediaViewer（视频播放 + 漫画阅读，MVP）
 > 输入：`docs/start.txt`
 > 原则：先闭环、再扩展；每个节点有明确出口条件与可验证产物。
-> 协作规则（用户补充）：**每个阶段产物先交用户审核，通过后才进入下一阶段**；对系统环境的所有变更（skill、工具、依赖、临时服务等）记录在 `docs/05-env-changes.md`。
+> 协作规则（用户补充）：**每个阶段产物先交用户审核，通过后才进入下一阶段**；对系统环境的所有变更（skill、工具、依赖、临时服务等）记录在本地 `docs/05-env-changes.md`（不入库）。
 
 ## 1. 流程节点总览
 
@@ -19,7 +19,7 @@ flowchart LR
   N7 -. 缺陷 .-> N5
 ```
 
-**审核门**：阶段 1（节点 1–3：规划与设计）完成后暂停，提交 `docs/00-process.md`、`docs/01-prd.md`、`docs/02-architecture.md`、`docs/03-ui-design.md`、`docs/05-env-changes.md` 供审核；通过后再进入阶段 2（节点 4–5 实现），阶段 2 完成后再审核，最后进入阶段 3（节点 6–8 验证与交付）。任何阶段未获确认不继续。
+**审核门**：阶段 1（节点 1–3：规划与设计）完成后暂停，提交 `docs/00-process.md`、`docs/01-prd.md`、`docs/02-architecture.md`、`docs/03-ui-design.md` 与本地 `docs/05-env-changes.md` 供审核；通过后再进入阶段 2（节点 4–5 实现），阶段 2 完成后再审核，最后进入阶段 3（节点 6–8 验证与交付）。任何阶段未获确认不继续。
 
 | 节点 | 出口条件（Gate） | 产物 |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ flowchart LR
 | 4 工程搭建 | 依赖版本锁定；Android debug 构建通过；导航骨架可运行 | `package.json`、可安装 APK |
 | 5 垂直切片实现 | 本地 + SMB 的浏览/播放/阅读全链路可用；无占位实现 | `src/`、`android/.../gateway/` |
 | 6 自动化验证 | `tsc`、`eslint`、Jest、Kotlin JVM 单测全部通过 | 测试代码 + 结果 |
-| 7 闭环验证 | 模拟器上四条主链路 + 异常链路全部实测通过；截图佐证业务视觉 | `docs/04-test-report.md`、`docs/screenshots/` |
+| 7 闭环验证 | 模拟器上四条主链路 + 异常链路全部实测通过；截图佐证业务视觉 | `docs/04-test-report.md`、本地 `docs/screenshots/`（不入库） |
 | 8 交付评审 | 评审人只看整体思路即可判断需求是否满足 | `README.md`、总结汇报 |
 
 ## 2. 验证策略（业务闭环）
@@ -85,5 +85,5 @@ flowchart LR
 - 可运行 APK：`android/app/build/outputs/apk/debug/app-debug.apk`（同时输出 release 未混淆包可选）
 - 源码：`src/`（JS/TS）+ `android/app/src/main/java/com/xmediaviewer/gateway/`（Kotlin）
 - 文档：`docs/00-process.md` ~ `docs/04-test-report.md`、`README.md`
-- 截图：`docs/screenshots/*.png`（主链路 + 错误态 + 交互状态）
+- 截图：本地 `docs/screenshots/*.png`（主链路 + 错误态 + 交互状态，已忽略，不入库）
 - 测试素材与一键验证脚本：`scripts/`
