@@ -14,7 +14,7 @@ const connectionInput = (
   patch: Partial<SmbConnectionInput> = {},
 ): SmbConnectionInput => ({
   name: '家里的 NAS',
-  host: '192.168.1.10',
+  host: '192.0.2.10',
   port: 445,
   share: 'media',
   rootPath: 'Anime/2026',
@@ -91,12 +91,12 @@ describe('connections store', () => {
       .add(connectionInput({rootPath: '/Anime//2026/', name: '  家里的 NAS  '}));
     expect(created.name).toBe('家里的 NAS');
     expect(created.rootPath).toBe('Anime/2026');
-    expect(findConnection(created.id)?.host).toBe('192.168.1.10');
+    expect(findConnection(created.id)?.host).toBe('192.0.2.10');
 
     const second = await useConnectionsStore.getState().add(
       connectionInput({
         name: '书房共享',
-        host: '192.168.1.20',
+        host: '192.0.2.20',
         share: 'comics',
         rootPath: '',
         anonymous: true,

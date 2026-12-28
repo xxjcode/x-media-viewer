@@ -232,7 +232,7 @@ export default function SmbFormScreen() {
           label="服务器地址"
           value={host}
           onChangeText={setHost}
-          placeholder="IP 或主机名，例如 192.168.1.10"
+          placeholder="IP 或主机名，例如 192.0.2.10"
           autoCapitalize="none"
           autoCorrect={false}
           error={errors.host}
