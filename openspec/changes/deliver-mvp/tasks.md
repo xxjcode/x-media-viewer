@@ -46,7 +46,7 @@
 - [x] 5.3 模拟器验证 SMB 匿名与账号连接（测试失败场景）、浏览、视频播放与拖动（含解码偏好与 SMB 同目录字幕）、漫画阅读、重启持久化、多连接与根路径约束并保存截图
 - [x] 5.4 模拟器验证异常链路（无存储权限引导、错误凭据/不可达、损坏/空压缩包、不支持文件类型）并保存截图
 - [x] 5.5 执行 `tsc --noEmit`、`eslint`、`jest`、`./gradlew :app:testDebugUnitTest`、`./gradlew :app:assembleDebug` 并确认全部通过
-- [x] 5.6 编写 `docs/04-test-report.md`（场景 ↔ 证据/截图映射）、更新 `README.md` 与 `docs/05-env-changes.md`，运行 `openspec validate --all` 通过
+- [x] 5.6 编写 `docs/04-test-report.md`（场景 ↔ 证据/截图映射）、更新 `README.md` 与 `tmp/05-env-changes.md`，运行 `openspec validate --all` 通过
 - [x] 5.7 模拟器验证本地/SMB 手动字幕：默认目录、子目录与上级导航、任意文件名、GBK 中文、位置保持与重复/失败路径（截图按用户要求不提交）
 
 ## Workflow follow-up

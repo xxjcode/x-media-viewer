@@ -62,7 +62,7 @@ SMB 错误码映射另用宿主机 JVM 探针（临时 `SmbProbeTest`，验证�
 
 ## 4. 端到端场景 ↔ 结果 ↔ 截图映射
 
-截图保存在本地 `docs/screenshots/`（已加入 `.gitignore`，不入库）；下表仅列截图文件名。
+截图保存在本地 `tmp/screenshots/`（已加入 `.gitignore`，不入库）；下表仅列截图文件名。
 
 ### 4.1 应用外壳、主题与设置
 
@@ -212,5 +212,5 @@ adb -s emulator-5554 shell am start -n com.xmediaviewer/.MainActivity
 ## 9. 结论与审核建议
 
 - 阶段 2 实现与阶段 3 自动化/端到端验证已完成，主链路（本地/SMB × 视频/漫画/字幕/设置/主题/权限）与异常链路均按预期工作，自动化检查全绿。
-- 证据：36 张模拟器截图（本地 `docs/screenshots/`，未入库）、`XMVDecoder` / `onTextTracks` / SMB 错误日志、Jest 35 项与 Kotlin JVM 14 项测试、Debug/Release 构建（Release 独立包安装冒烟通过）、OpenSpec 校验；补充验证：700MB/1200 页 CBZ 本地与 SMB 打开及跳至第 1183 页通过，本地/SMB 手动字幕（当前目录、子目录、上级、GBK、位置保持）通过（以上回归截图按用户要求未入库）。
+- 证据：36 张模拟器截图（本地 `tmp/screenshots/`，未入库）、`XMVDecoder` / `onTextTracks` / SMB 错误日志、Jest 35 项与 Kotlin JVM 14 项测试、Debug/Release 构建（Release 独立包安装冒烟通过）、OpenSpec 校验；补充验证：700MB/1200 页 CBZ 本地与 SMB 打开及跳至第 1183 页通过，本地/SMB 手动字幕（当前目录、子目录、上级、GBK、位置保持）通过（以上回归截图按用户要求未入库）。
 - 请审核本报告与本地截图；审核通过后按流程执行 `openspec archive deliver-mvp` 并收尾（停止临时服务、清理 `/tmp` 测试环境已在本次交付前完成）。

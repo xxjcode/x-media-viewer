@@ -5,9 +5,9 @@
 - 需求基线：[`docs/01-prd.md`](docs/01-prd.md)；OpenSpec 变更：[`openspec/changes/deliver-mvp/`](openspec/changes/deliver-mvp/)（6 个能力 spec：`app-shell`、`media-library`、`local-storage`、`smb-sources`、`video-playback`、`comic-reader`）
 - 架构设计：[`docs/02-architecture.md`](docs/02-architecture.md)、交互式架构图 [`docs/design/architecture.html`](docs/design/architecture.html)
 - UI 规范与视觉稿：[`docs/03-ui-design.md`](docs/03-ui-design.md)、[`docs/design/ui-mockup.html`](docs/design/ui-mockup.html)
-- 验证报告：[`docs/04-test-report.md`](docs/04-test-report.md)；界面截图仅本地保留于 `docs/screenshots/`（已忽略，不入库）
-- 开发流程：[`docs/00-process.md`](docs/00-process.md)；系统环境变更记录为本地文件 `docs/05-env-changes.md`（已加入 `.gitignore`，不入库）
-- 需求池（未排期/未实现）：[`docs/06-requirement-pool.md`](docs/06-requirement-pool.md)
+- 验证报告：[`docs/04-test-report.md`](docs/04-test-report.md)；界面截图仅本地保留于 `tmp/screenshots/`（已加入 `.gitignore`，不入库）
+- 开发流程：[`docs/00-process.md`](docs/00-process.md)；系统环境变更记录为本地文件 `tmp/05-env-changes.md`（已加入 `.gitignore`，不入库）
+- 需求池（未排期/未实现）：[`docs/05-requirement-pool.md`](docs/05-requirement-pool.md)
 
 ## 功能范围（MVP）
 
@@ -51,7 +51,8 @@ XMediaViewer/
 ├─ android/app/src/test/java/com/xmediaviewer/gateway/   # JVM 单测（HttpRange/Streaming）
 ├─ patches/                   # patch-package 补丁
 ├─ scripts/                   # gen-fixtures.py / verify.sh
-├─ docs/                      # 00~04、06 文档与 design/（05 与截图仅本地保留，不入库）
+├─ docs/                      # 00~05 文档与 design/
+├─ tmp/                       # 本地截图与环境变更记录（已忽略，不入库）
 └─ openspec/                  # 需求变更与能力 specs
 ```
 
