@@ -58,10 +58,11 @@ XMediaViewer/
 
 ## 环境要求
 
-- Node.js ≥ 20（开发时 v26 可用）、npm
+- Node.js ≥ 22.11（`package.json` engines；开发时 v26 可用）、npm
 - JDK 17（`JAVA_HOME`）
-- Android SDK（`ANDROID_HOME`，compileSdk/targetSdk 36，minSdk 24）+ Android NDK（新架构构建需要，本机为 28.2）
+- Android SDK（`ANDROID_HOME`，compileSdk/targetSdk 37、buildTools 37.0.0、minSdk 24）与 Android NDK 28.2.13676358（新架构构建需要；另需 SDK 自带的 CMake/Ninja）
 - 已启动的 Android 模拟器或真机（adb 可用）
+- 首次构建需联网下载 npm 依赖、Gradle 9.4.1 wrapper、Google Maven 与 Maven Central 依赖（网络受限时需为 npm/Gradle 配置代理）
 
 ## 快速开始
 
