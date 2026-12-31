@@ -64,7 +64,7 @@ flowchart LR
 - **职责边界**：`openspec/` 管"需求是什么 / 改了什么 / 做完没有"；`docs/` 管架构设计（02）、UI 规范（03）、验证报告（04）、环境变更（05）。
 - **基线**：变更 `deliver-mvp` 包含 6 个能力 spec：`app-shell`、`media-library`、`local-storage`、`smb-sources`、`video-playback`、`comic-reader`，全部为带 WHEN/THEN 场景的可测需求；`openspec validate deliver-mvp --strict` 通过。
 - **阶段映射**：阶段 2 实现期间按 `tasks.md` 勾选并执行 `openspec-apply-change` 流程；阶段 3 验证报告每条结论回指 spec 场景；用户审核通过后执行 `openspec archive deliver-mvp`，spec 增量合并进 `openspec/specs/`（此后成为现行行为基线）。
-- **需求池**：未排期的新需求先登记到 `docs/05-requirement-pool.md`，状态为"已记录（未实现）"，不直接改现行 specs、不实现；用户确认排期后再新建 OpenSpec change。
+- **需求池**：使用 GitHub Issues + Projects 看板（仓库 Projects → `需求池`；模板 `.github/ISSUE_TEMPLATE/requirement.yml`；标签 `type/requirement` 与 `area/*`；状态 `待评估 / 已排期 / 进行中 / 已完成`）。新需求先创建 Issue，不直接改现行 specs、不实现；用户确认排期后在 `openspec/changes/<slug>/proposal.md` 写 `Refs #<issue>` 并新建 OpenSpec change；实现/归档完成后关闭 Issue。流程与迁移底稿见 `docs/05-requirement-pool.md`。
 - **后续迭代**：任何新需求/行为变更（如 WebDAV、cbr、Keystore 凭据、SMB 共享枚举）新建 OpenSpec change，先改 spec 再实现，不直接改现行 specs。
 - **审核门**：阶段 1 已于 2026-12-27 经用户确认（"用 OpenSpec，mattpocock作为辅助，全局安装，加根路径字段"）。
 

@@ -7,7 +7,7 @@
 - UI 规范与视觉稿：[`docs/03-ui-design.md`](docs/03-ui-design.md)、[`docs/design/ui-mockup.html`](docs/design/ui-mockup.html)
 - 验证报告：[`docs/04-test-report.md`](docs/04-test-report.md)；界面截图仅本地保留于 `tmp/screenshots/`（已加入 `.gitignore`，不入库）
 - 开发流程：[`docs/00-process.md`](docs/00-process.md)；系统环境变更记录为本地文件 `tmp/05-env-changes.md`（已加入 `.gitignore`，不入库）
-- 需求池（未排期/未实现）：[`docs/05-requirement-pool.md`](docs/05-requirement-pool.md)
+- 需求池（GitHub Issues + Projects）：流程说明见 [`docs/05-requirement-pool.md`](docs/05-requirement-pool.md)，条目在 [GitHub Issues](https://github.com/xxjcode/x-media-viewer/issues) 管理
 
 ## 功能范围（MVP）
 
