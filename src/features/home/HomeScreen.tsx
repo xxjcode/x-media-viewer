@@ -29,6 +29,7 @@ import {
   ProgressBar,
   showToast,
 } from '../../ui/components';
+import {XmvBadge} from '../../ui/brand';
 import {Icon} from '../../ui/icons';
 import {useAppTheme} from '../../ui/theme';
 
@@ -227,17 +228,7 @@ export default function HomeScreen() {
             本地与 NAS，一处观看
           </Text>
         </View>
-        <View
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 12,
-            backgroundColor: t.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <Text style={{color: t.onPrimary, fontWeight: '900', fontSize: 18}}>X</Text>
-        </View>
+        <XmvBadge />
       </View>
 
       <ScrollView

@@ -1,7 +1,7 @@
 # 验证报告（阶段 3 端到端闭环）
 
 > 项目：XMediaViewer（本地 + NAS 视频播放 / 漫画阅读 Android MVP）
-> 日期：2026-12-27（2026-12-28 补充手动字幕选择自测修复）
+> 日期：2026-12-27（2026-12-28 补充手动字幕选择自测修复；2027-01-01 发布 0.1.0，更新 XMV 图标与品牌字标）
 > 对应 OpenSpec 变更：`deliver-mvp`（`openspec/changes/deliver-mvp/`）
 > 结论：**阶段 2 实现与阶段 3 自动化 + 模拟器端到端验证完成，主链路与异常链路通过**；未覆盖项与已知限制见第 8 节，请用户审核。
 
@@ -69,7 +69,7 @@ SMB 错误码映射另用宿主机 JVM 探针（临时 `SmbProbeTest`，验证�
 | 编号 | 场景（PRD / spec） | 实测结果 | 证据 |
 | --- | --- | --- | --- |
 | A1 | 冷启动 → 首页（有记录 / 无记录空态） | 首屏先展示水化加载，stores 加载后进入首页；有最近记录时显示"继续观看 / 最近漫画"卡片与进度条（视频显示"已观看 mm:ss / mm:ss"，漫画显示"第 n/N 页"）；清除记录后显示空态与快捷入口 | `01-home-recents.png`、`28-home-empty.png` |
-| A2 | 设置页（外观三选、解码三选、权限行、默认阅读偏好、清除记录、关于版本） | 全部渲染并可操作；关于显示 `XMediaViewer 1.0`；分区滚动正常 | `24-settings-light.png`、`25-settings-scrolled.png` |
+| A2 | 设置页（外观三选、解码三选、权限行、默认阅读偏好、清除记录、关于版本） | 全部渲染并可操作；关于显示 `XMediaViewer 0.1.0`；分区滚动正常 | `24-settings-light.png`、`25-settings-scrolled.png` |
 | A3 | 深色/浅色/跟随系统 | 深色：设置页与首页整体深色 token；浅色：浅色；跟随系统：选回后跟系统（浅色）；设置持久化：设为深色并重启后仍为深色 | `26-settings-dark.png`、`27-home-dark.png`、`27b-system-follow-dark.png`、`24-settings-light.png` |
 | A4 | 跟随系统时系统配色变化 | 主题设为"跟随系统"后，`adb shell cmd uimode night yes/no` 切换系统夜间模式，应用首页实时跟随切换深色/浅色（无需重启，Release 独立包实测，恢复 `night no` 后回到浅色） | `27b-system-follow-dark.png`（对比 `01-home-recents.png`） |
 | A7 | Release 独立包（无 Metro）冒烟 | Release APK 安装启动正常（无 Metro/无 adb reverse），加载持久化数据（连接/设置/最近记录），从首页记录进入播放器正常播放 | 步骤记录 + `01-home-recents.png` |

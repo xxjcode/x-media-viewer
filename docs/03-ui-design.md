@@ -89,6 +89,7 @@ flowchart LR
 ### 3.4 图标
 
 自绘 SVG 图标集（`react-native-svg`，24×24 viewBox，1.8 线宽，圆角端点）：`home / folder / server / settings / play / pause / skipBack / skipForward / arrowLeft / plus / edit / trash / chevronRight / film / book / refresh / close / check / alert / lock / rotate / pages / scroll / fit / width / wifi / search / info / more`。
+- 品牌字标：`XMV` 几何描边字标，蓝紫渐变底（`#4F8DFF → #9B7BFF`）+ 白色字。首页顶部右侧使用 64×36 圆角胶囊（不可点击）；Android 启动图标采用同款设计（方形、圆形与自适应图标）。
 
 ### 3.5 通用组件
 
@@ -111,7 +112,7 @@ flowchart LR
 
 ### 4.1 首页（Tab）
 
-- 顶部：大标题 `媒体`，副标题 `本地与 NAS，一处观看`。
+- 顶部：大标题 `媒体`，副标题 `本地与 NAS，一处观看`；右上角为 XMV 品牌字标（蓝紫渐变胶囊，不可点击）。
 - 快捷操作卡（两列）：`本地文件`（文件夹图标，进入本地浏览）、`添加 NAS`（服务器图标，进入新增 SMB 表单）。
 - `继续观看` 分组：最近视频卡片列表（标题、来源标签、"已观看 mm:ss / 总时长"、进度条）；空时该分组不显示。
 - `最近漫画` 分组：最近漫画卡片（标题、来源、`第 n / N 页`、进度条）；空时不显示。
@@ -196,7 +197,7 @@ flowchart LR
 - 分组 `存储与权限`：`文件访问权限` 行（状态 `已授权 / 未授权` + 操作 `去授权`）；说明文字：授权后可直接浏览设备存储中的媒体文件。
 - 分组 `阅读`：`默认翻页方式`（左右 / 上下）；`默认页面适配`（适应屏幕 / 适应宽度）。
 - 分组 `数据`：`清除最近记录`（危险文字按钮 + 二次确认；清除后首页为空态）。
-- 分组 `关于`：应用名、版本号（来自原生 versionName）、一句定位说明；开源组件列表简述（react-native-video / smbj / fflate / zustand 等）。
+- 分组 `关于`：XMV 品牌字标、应用名、版本号（来自原生 versionName）、一句定位说明；开源组件列表简述（react-native-video / smbj / fflate / zustand 等）。
 
 ## 5. 关键文案表
 

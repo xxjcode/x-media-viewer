@@ -18,6 +18,7 @@ import type {
 } from '../../domain/models';
 import {gateway} from '../../native/gateway';
 import {useRecentsStore} from '../../stores/recentsStore';
+import {XmvBadge} from '../../ui/brand';
 import {useSettingsStore} from '../../stores/settingsStore';
 import {
   Badge,
@@ -103,7 +104,7 @@ export default function SettingsScreen() {
   const clearRecents = useRecentsStore(state => state.clear);
 
   const [access, setAccess] = useState<'granted' | 'denied' | null>(null);
-  const [version, setVersion] = useState('1.0');
+  const [version, setVersion] = useState('0.1.0');
 
   useFocusEffect(
     useCallback(() => {
@@ -262,11 +263,7 @@ export default function SettingsScreen() {
         <View
           style={[styles.card, {backgroundColor: t.surface, borderColor: t.border}]}>
           <View style={[styles.row, {borderBottomWidth: 0}]}>
-            <View style={[styles.rowIcon, {backgroundColor: t.primary}]}>
-              <Text style={{color: t.onPrimary, fontWeight: '900', fontSize: 17}}>
-                X
-              </Text>
-            </View>
+            <XmvBadge compact />
             <View style={{flex: 1}}>
               <Text style={{color: t.text, fontSize: 13, fontWeight: '600'}}>
                 XMediaViewer
