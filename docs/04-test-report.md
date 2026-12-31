@@ -2,7 +2,7 @@
 
 > 项目：XMediaViewer（本地 + NAS 视频播放 / 漫画阅读 Android MVP）
 > 日期：2026-12-27（2026-12-28 补充手动字幕选择自测修复；2027-01-01 发布 0.1.0，更新 XMV 图标与品牌字标）
-> 对应 OpenSpec 变更：`deliver-mvp`（`openspec/changes/deliver-mvp/`）
+> 对应 OpenSpec 变更：`deliver-mvp`（已归档至 `openspec/changes/archive/2027-01-01-deliver-mvp/`；现行 spec 在 `openspec/specs/`）
 > 结论：**阶段 2 实现与阶段 3 自动化 + 模拟器端到端验证完成，主链路与异常链路通过**；未覆盖项与已知限制见第 8 节，请用户审核。
 
 ## 1. 验证环境
@@ -29,7 +29,7 @@
 | Kotlin JVM 单测 | `./gradlew :app:testDebugUnitTest` | `HttpRangeTest` 3 + `StreamingTest` 6 + `SmbIdentityTest` 5 = **14 tests passed** |
 | Debug 构建 | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL；APK `android/app/build/outputs/apk/debug/app-debug.apk`（约 176 MB，含调试符号） |
 | Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL（10m 7s，282 tasks；4 个 ABI；产物 `android/app/build/outputs/apk/release/app-release.apk` 约 78 MB，模板 debug keystore 签名）；`adb install -r` 后**无需 Metro**独立启动，首页/播放/主题跟随均正常 |
-| OpenSpec | `openspec validate --all` | `change/deliver-mvp` 通过（1 passed, 0 failed） |
+| OpenSpec | `openspec validate --all` | 归档前 `change/deliver-mvp` 通过；归档后 6 个 `spec/*` 全部通过（6 passed, 0 failed） |
 | 夹具脚本 | `python3 scripts/gen-fixtures.py --out <tmp>` | 冒烟通过（生成 14 个 XMVTest 夹具文件） |
 
 Jest 覆盖：`location.test.ts`（URI 编解码、中文/空格、路径规范化与越界、自然排序、媒体类型、字幕语言与格式、大小/时长格式化）、`zip.test.ts`（字幕同目录匹配、任意文件名语言后缀推断、普通/存储/deflate/目录/Zip64/截断/随机字节 ZIP 目录解析）、`services.test.ts`（目录过滤排序、漫画筛选/自然排序/归档切片/stored/错误码、字幕发现与 SMB 父路径及失败静默、手动字幕目录过滤/错误上抛/任意文件名建流/语言推断/SMB 路径/非法格式与失败传播）、`stores.test.ts`（设置/连接/最近记录持久化、损坏 JSON 回落、校验、去重/上限/进度）。
@@ -213,4 +213,4 @@ adb -s emulator-5554 shell am start -n com.xmediaviewer/.MainActivity
 
 - 阶段 2 实现与阶段 3 自动化/端到端验证已完成，主链路（本地/SMB × 视频/漫画/字幕/设置/主题/权限）与异常链路均按预期工作，自动化检查全绿。
 - 证据：36 张模拟器截图（本地 `tmp/screenshots/`，未入库）、`XMVDecoder` / `onTextTracks` / SMB 错误日志、Jest 35 项与 Kotlin JVM 14 项测试、Debug/Release 构建（Release 独立包安装冒烟通过）、OpenSpec 校验；补充验证：700MB/1200 页 CBZ 本地与 SMB 打开及跳至第 1183 页通过，本地/SMB 手动字幕（当前目录、子目录、上级、GBK、位置保持）通过（以上回归截图按用户要求未入库）。
-- 请审核本报告与本地截图；审核通过后按流程执行 `openspec archive deliver-mvp` 并收尾（停止临时服务、清理 `/tmp` 测试环境已在本次交付前完成）。
+- 本报告与 0.1.0 版本已经用户审核确认；`deliver-mvp` 已于 2027-01-01 归档并合并至 `openspec/specs/`，临时服务与 `/tmp` 测试环境已在交付前清理。

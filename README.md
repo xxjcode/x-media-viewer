@@ -2,7 +2,7 @@
 
 本地 + NAS（SMB）媒体查看器 MVP：Android 端视频播放与漫画（CBZ/ZIP）阅读，React Native 0.89（新架构）+ Kotlin 原生能力层。
 
-- 需求基线：[`docs/01-prd.md`](docs/01-prd.md)；OpenSpec 变更：[`openspec/changes/deliver-mvp/`](openspec/changes/deliver-mvp/)（6 个能力 spec：`app-shell`、`media-library`、`local-storage`、`smb-sources`、`video-playback`、`comic-reader`）
++- 需求基线：[`docs/01-prd.md`](docs/01-prd.md)；OpenSpec 现行 spec：[`openspec/specs/`](openspec/specs/)（6 个能力：`app-shell`、`media-library`、`local-storage`、`smb-sources`、`video-playback`、`comic-reader`），`deliver-mvp` 已归档至 [`openspec/changes/archive/2027-01-01-deliver-mvp/`](openspec/changes/archive/2027-01-01-deliver-mvp/)
 - 架构设计：[`docs/02-architecture.md`](docs/02-architecture.md)、交互式架构图 [`docs/design/architecture.html`](docs/design/architecture.html)
 - UI 规范与视觉稿：[`docs/03-ui-design.md`](docs/03-ui-design.md)、[`docs/design/ui-mockup.html`](docs/design/ui-mockup.html)
 - 验证报告：[`docs/04-test-report.md`](docs/04-test-report.md)；界面截图仅本地保留于 `tmp/screenshots/`（已加入 `.gitignore`，不入库）
@@ -115,5 +115,5 @@ python3 scripts/gen-fixtures.py --out /tmp/xmv-fixtures
 
 ## OpenSpec 工作流
 
-- 变更 `deliver-mvp` 已通过 `openspec validate --all`；实现任务见 `openspec/changes/deliver-mvp/tasks.md`。
-- 按项目流程，阶段 3 审核通过后再执行 `openspec archive deliver-mvp`，将增量合并进 `openspec/specs/`。
+- 变更 `deliver-mvp` 已通过 `openspec validate --all` 并归档至 `openspec/changes/archive/2027-01-01-deliver-mvp/`；实现任务见归档内 `tasks.md`。
+- `openspec/specs/` 现为 0.1.0 行为基线；后续需求变更按 OpenSpec 流程新建 change，审核与验证通过后再归档。
